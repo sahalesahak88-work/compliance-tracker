@@ -66,3 +66,9 @@ free-tier limits before relying on it for a live product.
 - Insurance claim document generation
 - File uploads for the actual license/certificate PDFs
 - Multi-user accounts per clinic (admin + staff roles)
+
+## Try it in the browser (GitHub Codespaces)
+No local setup needed: on GitHub choose **Code → Codespaces → Create codespace
+on this branch**. It installs dependencies, creates a demo clinic with sample
+licenses, and starts the app on port 3000 (opens automatically; otherwise use
+the Ports tab). Login: `demo@example.com` / `demo1234`.

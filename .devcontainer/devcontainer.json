@@ -1,0 +1,13 @@
+{
+  "name": "Compliance Tracker",
+  "image": "mcr.microsoft.com/devcontainers/javascript-node:1-22-bookworm",
+  "postCreateCommand": "npm install && npx --yes tsx scripts/demo-setup.ts",
+  "postAttachCommand": "npm run dev",
+  "forwardPorts": [3000],
+  "portsAttributes": {
+    "3000": { "label": "Compliance Tracker", "onAutoForward": "openBrowserOnce" }
+  },
+  "customizations": {
+    "codespaces": { "openFiles": ["README.md"] }
+  }
+}
