@@ -10,6 +10,7 @@ import ExportButton from "./ExportButton";
 import ChecklistModal from "./ChecklistModal";
 import RowActionsMenu from "./RowActionsMenu";
 import ToolbarMenu from "./ToolbarMenu";
+import Runway from "./Runway";
 import {
   CATEGORY_TYPES as CATEGORY_TYPE_DEFS,
   CATEGORY_TYPE_DOT,
@@ -549,19 +550,6 @@ export default function DashboardClient({
     showToast(license ? `"${license.name}" deleted.` : "Item deleted.", "info");
   }
 
-  const riskCounts = useMemo(() => {
-    let critical = 0,
-      warning = 0,
-      good = 0;
-    for (const l of licenses) {
-      const r = getStatus(l.expiryDate).risk;
-      if (r === "critical") critical++;
-      else if (r === "warning") warning++;
-      else good++;
-    }
-    return { critical, warning, good, total: licenses.length };
-  }, [licenses]);
-
   const licenseBeingDeleted = licenses.find((l) => l.id === pendingDeleteId);
 
   const visibleLicenses = useMemo(() => {
@@ -595,8 +583,6 @@ export default function DashboardClient({
     return sorted;
   }, [licenses, activeTab, searchQuery, sortBy]);
 
-  const pct = (n: number) => (riskCounts.total > 0 ? (n / riskCounts.total) * 100 : 0);
-
   return (
     <div className="min-h-screen bg-paper">
       <input
@@ -617,7 +603,7 @@ export default function DashboardClient({
       <header className="bg-surface border-b border-line">
         <div className="max-w-5xl mx-auto px-6 py-5 flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-[10px] bg-brand flex items-center justify-center text-white font-semibold text-[15px] shrink-0">
+            <div className="w-9 h-9 rounded-full bg-brand flex items-center justify-center text-white font-semibold text-[15px] shrink-0">
               {clinic.name.charAt(0).toUpperCase()}
             </div>
             <div>
@@ -646,64 +632,10 @@ export default function DashboardClient({
         </div>
       </header>
 
-      <main className="max-w-5xl mx-auto px-6 py-12">
+      <main className="max-w-5xl mx-auto px-6 py-10 sm:py-14">
         <NotificationBanner licenses={licenses} />
 
-        {/* Compliance status */}
-        <div className="bg-surface rounded-2xl border border-line p-7 mb-10">
-          <div className="flex items-baseline justify-between mb-5">
-            <h2 className="text-[16px] font-semibold text-ink tracking-[-0.01em]">
-              Compliance status
-            </h2>
-            <span className="text-[12.5px] text-ink-faint">{riskCounts.total} tracked</span>
-          </div>
-
-          {riskCounts.total === 0 ? (
-            <div className="h-2 rounded-full bg-line" />
-          ) : (
-            <div className="h-2 rounded-full overflow-hidden flex bg-line">
-              {riskCounts.critical > 0 && (
-                <div className="bg-critical h-full" style={{ width: `${pct(riskCounts.critical)}%` }} />
-              )}
-              {riskCounts.warning > 0 && (
-                <div className="bg-warning h-full" style={{ width: `${pct(riskCounts.warning)}%` }} />
-              )}
-              {riskCounts.good > 0 && (
-                <div className="bg-good h-full" style={{ width: `${pct(riskCounts.good)}%` }} />
-              )}
-            </div>
-          )}
-
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-8 mt-7">
-            <div className="flex items-start gap-3">
-              <span className="w-2 h-2 rounded-full bg-critical shrink-0 mt-1.5" />
-              <div>
-                <p className="text-[26px] font-semibold text-ink leading-none tabular-nums tracking-[-0.02em]">
-                  {riskCounts.critical}
-                </p>
-                <p className="text-[12.5px] text-ink-faint mt-1.5">Needs attention · ≤30 days</p>
-              </div>
-            </div>
-            <div className="flex items-start gap-3">
-              <span className="w-2 h-2 rounded-full bg-warning shrink-0 mt-1.5" />
-              <div>
-                <p className="text-[26px] font-semibold text-ink leading-none tabular-nums tracking-[-0.02em]">
-                  {riskCounts.warning}
-                </p>
-                <p className="text-[12.5px] text-ink-faint mt-1.5">Upcoming · 31–90 days</p>
-              </div>
-            </div>
-            <div className="flex items-start gap-3">
-              <span className="w-2 h-2 rounded-full bg-good shrink-0 mt-1.5" />
-              <div>
-                <p className="text-[26px] font-semibold text-ink leading-none tabular-nums tracking-[-0.02em]">
-                  {riskCounts.good}
-                </p>
-                <p className="text-[12.5px] text-ink-faint mt-1.5">Healthy · 90+ days</p>
-              </div>
-            </div>
-          </div>
-        </div>
+        <Runway items={licenses} />
 
         {/* Category-type tabs — only types this clinic enabled at onboarding */}
         <div className="flex flex-wrap items-center gap-2 mb-5">

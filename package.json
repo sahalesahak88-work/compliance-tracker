@@ -9,6 +9,8 @@
     "lint": "eslint"
   },
   "dependencies": {
+    "@fontsource/ibm-plex-sans": "^5.3.1",
+    "@fontsource/ibm-plex-sans-condensed": "^5.3.1",
     "@google/generative-ai": "^0.24.1",
     "bcryptjs": "^3.0.3",
     "jsonwebtoken": "^9.0.3",
