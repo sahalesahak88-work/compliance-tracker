@@ -1,61 +1,34 @@
-// This script checks all licenses across all clinics and sends
-// reminder emails at 90/60/30/7 days before expiry.
+// Sends due renewal reminders (90/60/30/7 days before expiry, plus a
+// one-time notice once expired) to everyone at each clinic.
 //
-// Run it once a day using a scheduler:
-//   - On a server: a cron job, e.g. `0 8 * * * node scripts/send-reminders.js`
-//   - On Vercel: a Vercel Cron Job pointed at an API route that calls this logic
+// The hosted app does this daily via GET /api/cron/reminders (see
+// README). This script is the same run from the command line, for a
+// self-hosted server cron, e.g.:
 //
-// Requires RESEND_API_KEY in your environment (get one free at resend.com).
+//   0 8 * * * cd /path/to/app && npx tsx scripts/send-reminders.ts
+//
+// Requires RESEND_API_KEY (and REMINDER_FROM_EMAIL) in your environment.
 
-import { Resend } from "resend";
-import {
-  getLicensesNeedingReminder,
-  markReminded,
-} from "../lib/models";
+import { createResendSender, runReminders } from "../lib/reminders";
 
-const resend = new Resend(process.env.RESEND_API_KEY);
-const FROM_EMAIL = process.env.REMINDER_FROM_EMAIL || "reminders@yourdomain.com";
+async function main() {
+  const send = await createResendSender();
+  const result = await runReminders(send);
 
-const THRESHOLDS: (90 | 60 | 30 | 7)[] = [90, 60, 30, 7];
-
-async function sendReminders() {
-  for (const days of THRESHOLDS) {
-    const licenses = getLicensesNeedingReminder(days);
-
-    for (const license of licenses) {
-      const urgency = days <= 30 ? "urgent" : "upcoming";
-
-      try {
-        await resend.emails.send({
-          from: FROM_EMAIL,
-          to: license.clinicEmail,
-          subject: `${urgency === "urgent" ? "⚠️ Urgent: " : ""}${license.name} expires in ${days} days`,
-          html: `
-            <p>Hi ${license.clinicName},</p>
-            <p>
-              Your <strong>${license.name}</strong>${license.number ? ` (#${license.number})` : ""}
-              is set to expire on <strong>${new Date(license.expiryDate).toLocaleDateString()}</strong>
-              — that's ${days} days from now.
-            </p>
-            <p>Please start the renewal process to avoid a compliance gap.</p>
-            <p>— Your Compliance Tracker</p>
-          `,
-        });
-
-        markReminded(license.id, days);
-        console.log(`Sent ${days}-day reminder for "${license.name}" to ${license.clinicEmail}`);
-      } catch (err) {
-        console.error(`Failed to send reminder for license ${license.id}:`, err);
-      }
-    }
+  for (const s of result.sent) {
+    console.log(`Sent ${s.tier} reminder for license ${s.licenseId} to ${s.recipients} recipient(s)`);
   }
+  for (const f of result.failed) {
+    console.error(`Failed ${f.tier} reminder for license ${f.licenseId}: ${f.error}`);
+  }
+  console.log(
+    `Reminder run for ${result.today} complete: ${result.sent.length} sent, ${result.failed.length} failed.`
+  );
+  return result.failed.length > 0 ? 1 : 0;
 }
 
-sendReminders()
-  .then(() => {
-    console.log("Reminder run complete.");
-    process.exit(0);
-  })
+main()
+  .then((code) => process.exit(code))
   .catch((err) => {
     console.error("Reminder run failed:", err);
     process.exit(1);
