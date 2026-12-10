@@ -1,17 +1,14 @@
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { verifyToken } from "@/lib/auth";
-import { getClinicById } from "@/lib/models";
+import { resolveSessionToken } from "@/lib/session";
 import StarterListClient from "./StarterListClient";
 
 export default async function StarterListPage() {
   const cookieStore = await cookies();
   const token = cookieStore.get("token")?.value;
-  const payload = token ? verifyToken(token) : null;
-  if (!payload) redirect("/login");
-
-  const clinic = getClinicById(payload.clinicId);
-  if (!clinic) redirect("/login");
+  const session = resolveSessionToken(token);
+  if (!session) redirect("/login");
+  const { clinic } = session;
 
   return <StarterListClient regulator={clinic.authority} />;
 }

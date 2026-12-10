@@ -2,32 +2,19 @@ import { NextRequest, NextResponse } from "next/server";
 import { verifyToken } from "./auth";
 import { getClinicById, getUserById, Clinic, User } from "./models";
 
-// Reads the "token" cookie from the request, verifies it, and returns
-// the associated clinic — or null if not authenticated. Clinic-scoped
-// data (licenses, categories, etc.) is shared by every user at that
-// clinic, so routes that only need "which clinic's data" keep using
-// this — unaffected by which teammate is actually logged in.
-export function getAuthenticatedClinic(req: NextRequest): Clinic | null {
-  const token = req.cookies.get("token")?.value;
-  if (!token) return null;
-
-  const payload = verifyToken(token);
-  if (!payload) return null;
-
-  const clinic = getClinicById(payload.clinicId);
-  return clinic ?? null;
-}
-
-// Same as above, but also resolves the specific logged-in user (and
-// their role) — needed for anything that's per-person rather than
-// per-clinic: changing your own password, or team-management routes
-// that need to check the caller's role. Returns null for tokens
-// issued before the multi-user migration (no userId in the payload)
-// — those users just need to log in again to pick up a real session.
-export function getAuthenticatedUser(
-  req: NextRequest
+// The single check every authenticated request goes through. A token
+// is only accepted when:
+//   - its signature and expiry are valid,
+//   - it names a user (tokens from before multi-user have no userId
+//     and must log in again),
+//   - that user still exists (removed teammates are signed out at once),
+//   - the user still belongs to the clinic the token was issued for,
+//   - its session version matches the user's current one (a password
+//     change or reset bumps it, ending every older session).
+// Used by API routes (via the helpers below) and by server pages.
+export function resolveSessionToken(
+  token: string | undefined | null
 ): { user: User; clinic: Clinic } | null {
-  const token = req.cookies.get("token")?.value;
   if (!token) return null;
 
   const payload = verifyToken(token);
@@ -35,11 +22,31 @@ export function getAuthenticatedUser(
 
   const user = getUserById(payload.userId);
   if (!user) return null;
+  if (user.clinicId !== payload.clinicId) return null;
+  if ((payload.sv ?? 0) !== (user.sessionVersion ?? 0)) return null;
 
   const clinic = getClinicById(user.clinicId);
   if (!clinic) return null;
 
   return { user, clinic };
+}
+
+// Returns the clinic for a valid session, or null. Clinic-scoped data
+// (licenses, categories, etc.) is shared by every user at that clinic,
+// so routes that only need "which clinic's data" use this. It still
+// runs the full user check above, so a removed teammate or a session
+// ended by a password reset gets nothing.
+export function getAuthenticatedClinic(req: NextRequest): Clinic | null {
+  return resolveSessionToken(req.cookies.get("token")?.value)?.clinic ?? null;
+}
+
+// Same as above, but also returns the specific logged-in user (and
+// their role), for anything per-person: changing your own password,
+// or team-management routes that check the caller's role.
+export function getAuthenticatedUser(
+  req: NextRequest
+): { user: User; clinic: Clinic } | null {
+  return resolveSessionToken(req.cookies.get("token")?.value);
 }
 
 // Best-effort actor info for history/audit logging — a thin wrapper

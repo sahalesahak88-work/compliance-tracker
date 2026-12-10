@@ -1,7 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getAuthenticatedUser } from "@/lib/session";
-import { updateUserPassword } from "@/lib/models";
-import { hashPassword, verifyPassword } from "@/lib/auth";
+import { getUserById, updateUserPassword } from "@/lib/models";
+import {
+  hashPassword,
+  verifyPassword,
+  createToken,
+  sessionCookieOptions,
+  SESSION_COOKIE_NAME,
+} from "@/lib/auth";
 
 export async function POST(req: NextRequest) {
   const session = getAuthenticatedUser(req);
@@ -36,7 +42,18 @@ export async function POST(req: NextRequest) {
   }
 
   const hashed = await hashPassword(newPassword);
+  // Bumps the user's session version, which signs out every other
+  // device. This browser gets a fresh token so it stays logged in.
   updateUserPassword(user.id, hashed);
+  const updated = getUserById(user.id);
 
-  return NextResponse.json({ ok: true });
+  const response = NextResponse.json({ ok: true });
+  if (updated) {
+    response.cookies.set(
+      SESSION_COOKIE_NAME,
+      createToken(updated.clinicId, updated.id, updated.sessionVersion),
+      sessionCookieOptions()
+    );
+  }
+  return response;
 }

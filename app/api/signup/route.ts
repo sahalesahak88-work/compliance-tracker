@@ -47,7 +47,7 @@ export async function POST(req: NextRequest) {
     hashedPassword,
     role: "owner",
   });
-  const token = createToken(clinic.id, user.id);
+  const token = createToken(clinic.id, user.id, user.sessionVersion ?? 0);
 
   const response = NextResponse.json({
     id: clinic.id,

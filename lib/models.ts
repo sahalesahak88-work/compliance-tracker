@@ -25,6 +25,9 @@ export interface User {
   password: string; // hashed
   role: UserRole;
   createdAt: string;
+  // Bumped on password change/reset; tokens carrying an older value
+  // are rejected (see lib/session.ts resolveSessionToken).
+  sessionVersion: number;
 }
 
 export interface License {
@@ -216,8 +219,12 @@ export function updateUserProfile(id: string, name: string): void {
   db.prepare(`UPDATE users SET name = ? WHERE id = ?`).run(name, id);
 }
 
+// Also bumps sessionVersion, which signs the user out everywhere:
+// every session token issued before this call stops being accepted.
 export function updateUserPassword(id: string, hashedPassword: string): void {
-  db.prepare(`UPDATE users SET password = ? WHERE id = ?`).run(hashedPassword, id);
+  db.prepare(
+    `UPDATE users SET password = ?, sessionVersion = sessionVersion + 1 WHERE id = ?`
+  ).run(hashedPassword, id);
 }
 
 export function deleteUser(id: string): void {

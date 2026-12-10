@@ -1,13 +1,11 @@
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { verifyToken } from "@/lib/auth";
+import { resolveSessionToken } from "@/lib/session";
 import {
-  getClinicById,
   getLicensesForClinic,
   hasCompletedCategoryOnboarding,
   getEnabledCategoryTypeKeys,
   getCategoriesForClinic,
-  getUserById,
   getLatestFeesForClinic,
 } from "@/lib/models";
 import { canDeleteRecords } from "@/lib/permissions";
@@ -17,16 +15,11 @@ import { getScanningConfig, isScanningAvailable } from "@/lib/scanning";
 export default async function DashboardPage() {
   const cookieStore = await cookies();
   const token = cookieStore.get("token")?.value;
-  const payload = token ? verifyToken(token) : null;
-
-  if (!payload) {
+  const session = resolveSessionToken(token);
+  if (!session) {
     redirect("/login");
   }
-
-  const clinic = getClinicById(payload.clinicId);
-  if (!clinic) {
-    redirect("/login");
-  }
+  const { clinic, user: currentUser } = session;
 
   // Covers both brand-new signups (redirected here before finishing
   // onboarding, e.g. closed the tab) and pre-existing clinics that
@@ -39,9 +32,6 @@ export default async function DashboardPage() {
   const licenses = getLicensesForClinic(clinic.id);
   const enabledTypeKeys = getEnabledCategoryTypeKeys(clinic.id);
   const categories = getCategoriesForClinic(clinic.id);
-  // Old pre-multi-user tokens have no userId; treat them as no
-  // delete rights (the API would refuse them anyway).
-  const currentUser = payload.userId ? getUserById(payload.userId) : undefined;
   const canDelete = canDeleteRecords(currentUser?.role);
   const scanningConfig = getScanningConfig();
   // Never send the password hash to a client component.
