@@ -448,7 +448,7 @@ export default function LicenseDetailClient({
         {typeKey === "staff_credential" && (
           <CpdPanel license={license} initialEntries={initialCpdEntries} onChange={refresh} />
         )}
-        <DocumentsPanel licenseId={license.id} initialDocuments={initialDocuments} onChange={refresh} />
+        <DocumentsPanel licenseId={license.id} initialDocuments={initialDocuments} onChange={refresh} canDelete={canDelete} />
 
         <section className="border-t border-line-strong pt-6 mt-10" aria-labelledby="history-heading">
           <h2 id="history-heading" className="text-[15px] font-semibold text-ink mb-4">

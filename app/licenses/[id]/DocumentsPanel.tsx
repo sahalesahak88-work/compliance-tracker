@@ -21,10 +21,12 @@ export default function DocumentsPanel({
   licenseId,
   initialDocuments,
   onChange,
+  canDelete,
 }: {
   licenseId: string;
   initialDocuments: LicenseDocument[];
   onChange?: () => void;
+  canDelete: boolean;
 }) {
   const [documents, setDocuments] = useState(initialDocuments);
   const [kind, setKind] = useState("license");
@@ -143,7 +145,7 @@ export default function DocumentsPanel({
                 >
                   Download
                 </a>
-                {pendingDelete === doc.id ? (
+                {!canDelete ? null : pendingDelete === doc.id ? (
                   <span className="flex items-center gap-1">
                     <button
                       onClick={() => handleDelete(doc.id)}
