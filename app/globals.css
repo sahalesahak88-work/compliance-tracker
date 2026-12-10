@@ -3,6 +3,9 @@
 @import "@fontsource/ibm-plex-sans/500.css";
 @import "@fontsource/ibm-plex-sans/600.css";
 @import "@fontsource/ibm-plex-sans-condensed/300.css";
+@import "@fontsource/ibm-plex-sans-arabic/400.css";
+@import "@fontsource/ibm-plex-sans-arabic/500.css";
+@import "@fontsource/ibm-plex-sans-arabic/600.css";
 
 @theme {
   --font-sans: "IBM Plex Sans", "IBM Plex Sans Arabic", system-ui, -apple-system,
@@ -66,8 +69,50 @@ body {
   animation: runway-drain 900ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
 }
 
+/* Auth pages: the hero capsule empties slowly, like time running out */
+@keyframes capsule-empty {
+  from {
+    transform: scaleX(1);
+  }
+  to {
+    transform: scaleX(0.32);
+  }
+}
+
+.capsule-empty {
+  transform-origin: left center;
+  animation: capsule-empty 40s linear both;
+}
+
+/* Time runs from the inline start, so capsules grow from the right in RTL */
+[dir="rtl"] .runway-capsule,
+[dir="rtl"] .capsule-empty {
+  transform-origin: right center;
+}
+
+/* Arabic text: Plex Sans Arabic first, so Latin digits and names inside
+   Arabic copy still use the matched Plex metrics */
+:lang(ar) {
+  font-family: "IBM Plex Sans Arabic", "IBM Plex Sans", system-ui, sans-serif;
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .runway-capsule {
+  .runway-capsule,
+  .capsule-empty {
     animation: none;
+  }
+}
+
+/* RTL with English interface copy: let each line pick its own direction
+   from its first strong character, so "12 months", dates and sentences
+   ending in a full stop keep their order. Layout still mirrors, and text
+   stays right-aligned. Arabic text (names, notes) resolves to RTL as
+   usual. In @layer base so Tailwind alignment utilities still win. */
+@layer base {
+  :where([dir="rtl"]) :where(p, dd, dt, h1, h2, h3, h4, label, li, td, th, a, button, span, option) {
+    unicode-bidi: plaintext;
+  }
+  :where([dir="rtl"]) :where(p, dd, dt, h1, h2, h3, h4, label, li, td, th) {
+    text-align: right;
   }
 }

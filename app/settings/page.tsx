@@ -2,6 +2,7 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { verifyToken } from "@/lib/auth";
 import { getClinicById, getUserById, getEnabledCategoryTypeKeys, getUsersForClinic } from "@/lib/models";
+import { LOCALE_COOKIE, parseLocale } from "@/lib/locale";
 import SettingsClient from "./SettingsClient";
 
 export default async function SettingsPage() {
@@ -38,6 +39,7 @@ export default async function SettingsPage() {
       currentUser={currentUserWithoutPassword}
       enabledTypeKeys={enabledTypeKeys}
       initialTeamMembers={teamMembers}
+      initialLocale={parseLocale(cookieStore.get(LOCALE_COOKIE)?.value)}
     />
   );
 }

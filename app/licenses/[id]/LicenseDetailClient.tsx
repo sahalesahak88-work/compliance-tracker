@@ -5,25 +5,30 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { License, LicenseHistoryEntry } from "@/lib/models";
 import { getTypeDef, CATEGORY_TYPE_DOT } from "@/lib/categoryTypes";
+import LicenseCapsule, { daysUntil, describeDays } from "@/components/LicenseCapsule";
 
-type Risk = "critical" | "warning" | "good";
-
-function getStatus(expiryDate: string): { label: string; risk: Risk } {
-  const now = new Date();
-  const expiry = new Date(expiryDate);
-  const daysLeft = Math.ceil((expiry.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
-
-  if (daysLeft < 0) return { label: "Expired", risk: "critical" };
-  if (daysLeft <= 30) return { label: `${daysLeft} days left`, risk: "critical" };
-  if (daysLeft <= 90) return { label: `${daysLeft} days left`, risk: "warning" };
-  return { label: `${daysLeft} days left`, risk: "good" };
+function formatDate(date: string): string {
+  return new Date(date).toLocaleDateString("en-GB", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  });
 }
 
-const RISK_STYLES: Record<Risk, { badgeBg: string; badgeText: string }> = {
-  critical: { badgeBg: "bg-critical-soft", badgeText: "text-critical" },
-  warning: { badgeBg: "bg-warning-soft", badgeText: "text-warning" },
-  good: { badgeBg: "bg-good-soft", badgeText: "text-good" },
-};
+// "90, 60" from the reminder flags the email job sets, longest lead first.
+function remindersSent(license: License): string {
+  const sent = ([90, 60, 30, 7] as const).filter(
+    (d) => (license as unknown as Record<string, number>)[`reminded${d}`]
+  );
+  return sent.length === 0 ? "None yet" : `${sent.join(", ")} days before`;
+}
+
+const inputClass =
+  "w-full bg-surface border border-line-strong rounded-md px-3 py-2 text-[14px] text-ink focus:outline-none focus:border-ink focus:ring-1 focus:ring-ink";
+const primaryButton =
+  "bg-ink text-white text-[14px] font-medium rounded-md px-4 py-2 hover:bg-brand-dark transition disabled:opacity-50";
+const secondaryButton =
+  "border border-line-strong text-ink text-[14px] font-medium rounded-md px-4 py-2 hover:border-ink transition";
 
 // Maps a raw field key from an update/renewal diff to a human label
 // and a formatter, so the history timeline reads like "Expiry date
@@ -42,7 +47,7 @@ function formatValue(key: string, value: unknown): string {
   if (value === null || value === undefined || value === "") return "—";
   if (typeof value === "string" && /^\d{4}-\d{2}-\d{2}/.test(value)) {
     const d = new Date(value);
-    if (!Number.isNaN(d.getTime())) return d.toLocaleDateString();
+    if (!Number.isNaN(d.getTime())) return formatDate(value);
   }
   return String(value);
 }
@@ -80,8 +85,8 @@ export default function LicenseDetailClient({
 
   const typeKey = license.typeKey || "license_permit";
   const typeDef = getTypeDef(typeKey);
-  const status = getStatus(license.expiryDate);
-  const risk = RISK_STYLES[status.risk];
+  const daysLeft = daysUntil(license.expiryDate);
+  const urgent = daysLeft <= 30;
 
   const [editName, setEditName] = useState(license.name);
   const [editExpiryDate, setEditExpiryDate] = useState(license.expiryDate.slice(0, 10));
@@ -152,105 +157,174 @@ export default function LicenseDetailClient({
     router.push("/dashboard");
   }
 
+  const facts: { label: string; value: string }[] = [
+    ...typeDef.fields.map((f) => ({
+      label: f.label,
+      value: formatValue(f.key, (license as unknown as Record<string, unknown>)[f.key]),
+    })),
+    { label: typeDef.dueDateLabel, value: formatDate(license.expiryDate) },
+    { label: "Reminders sent", value: remindersSent(license) },
+  ];
+
   return (
     <div className="min-h-screen bg-paper">
-      <header className="border-b border-line bg-surface">
-        <div className="max-w-3xl mx-auto px-6 py-4">
-          <Link href="/dashboard" className="text-[13px] text-ink-faint hover:text-ink">
-            ← Back to dashboard
-          </Link>
-        </div>
-      </header>
+      <nav className="max-w-3xl mx-auto px-6 pt-8">
+        <Link
+          href="/dashboard"
+          className="inline-flex items-center gap-1.5 text-[13px] text-ink-faint hover:text-ink"
+        >
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 16 16"
+            className="w-3.5 h-3.5 rtl:-scale-x-100"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.75"
+          >
+            <path d="M10 3.5 5.5 8 10 12.5" />
+          </svg>
+          All licenses
+        </Link>
+      </nav>
 
-      <main className="max-w-3xl mx-auto px-6 py-8">
-        <div className="bg-surface rounded-2xl border border-line p-6 mb-6">
-          <div className="flex items-start justify-between gap-4 flex-wrap">
-            <div>
-              <span className="inline-flex items-center gap-1.5 text-[12.5px] text-ink-faint mb-2">
-                <span
-                  className="w-1.5 h-1.5 rounded-full"
-                  style={{ backgroundColor: CATEGORY_TYPE_DOT[typeKey] }}
-                />
-                {typeDef.label}
-                {categoryName ? ` · ${categoryName}` : ""}
-              </span>
-              <h1 className="text-xl font-semibold text-ink">{license.name}</h1>
-            </div>
+      <main className="max-w-3xl mx-auto px-6 pt-6 pb-20">
+        {/* Header: name, actions, and the capsule */}
+        <header>
+          <p className="inline-flex items-center gap-1.5 text-[13px] text-ink-faint mb-2">
             <span
-              className={`text-[12px] font-semibold px-2.5 py-1 rounded-full tabular-nums ${risk.badgeBg} ${risk.badgeText}`}
-            >
-              {status.label}
-            </span>
-          </div>
-
-          {!isEditing && !isRenewing && (
-            <>
-              <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-3 mt-6 text-[14px]">
-                <div>
-                  <dt className="text-ink-faint text-[12.5px]">{typeDef.dueDateLabel}</dt>
-                  <dd className="text-ink mt-0.5">{new Date(license.expiryDate).toLocaleDateString()}</dd>
-                </div>
-                {typeDef.fields.map((f) => (
-                  <div key={f.key}>
-                    <dt className="text-ink-faint text-[12.5px]">{f.label}</dt>
-                    <dd className="text-ink mt-0.5">
-                      {formatValue(f.key, (license as unknown as Record<string, unknown>)[f.key])}
-                    </dd>
-                  </div>
-                ))}
-                <div className="sm:col-span-2">
-                  <dt className="text-ink-faint text-[12.5px]">Notes</dt>
-                  <dd className="text-ink mt-0.5">{license.notes || "—"}</dd>
-                </div>
-              </dl>
-
-              <div className="flex items-center gap-2 mt-6">
-                <button
-                  onClick={() => setIsRenewing(true)}
-                  className="bg-brand text-white text-[13px] font-medium rounded-lg px-4 py-2 hover:bg-brand-dark transition"
-                >
+              aria-hidden="true"
+              className="w-1.5 h-1.5 rounded-full"
+              style={{ backgroundColor: CATEGORY_TYPE_DOT[typeKey] }}
+            />
+            {typeDef.label}
+            {categoryName ? ` · ${categoryName}` : ""}
+          </p>
+          <div className="flex items-start justify-between gap-x-6 gap-y-4 flex-wrap">
+            <h1 className="text-[24px] font-semibold text-ink leading-tight tracking-[-0.015em] max-w-[30ch]">
+              {license.name}
+            </h1>
+            {!isEditing && !isRenewing && (
+              <div className="flex items-center gap-2">
+                <button onClick={() => setIsRenewing(true)} className={primaryButton}>
                   Renew
                 </button>
-                <button
-                  onClick={() => setIsEditing(true)}
-                  className="text-[13px] font-medium text-ink-soft hover:text-brand hover:bg-brand-soft px-4 py-2 rounded-lg transition"
-                >
+                <button onClick={() => setIsEditing(true)} className={secondaryButton}>
                   Edit
                 </button>
-                <button
-                  onClick={() => setPendingDelete(true)}
-                  className="text-[13px] font-medium text-critical hover:bg-critical-soft px-4 py-2 rounded-lg transition ml-auto"
-                >
-                  Delete
-                </button>
               </div>
-            </>
-          )}
+            )}
+          </div>
 
-          {isEditing && (
-            <div className="mt-6">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-4">
+          <div className="mt-8 grid grid-cols-1 sm:grid-cols-[auto_1fr] items-center gap-x-8 gap-y-4">
+            <p className={urgent ? "text-critical" : "text-ink"}>
+              <span className="font-numeral font-light text-[56px] leading-none tracking-[-0.02em]">
+                {Math.abs(daysLeft)}
+              </span>
+              <span className="block text-[13px] mt-1">
+                {daysLeft < 0 ? "days overdue" : daysLeft === 1 ? "day left" : "days left"}
+              </span>
+            </p>
+            <div>
+              <LicenseCapsule daysLeft={daysLeft} />
+              <p className="sr-only">
+                {describeDays(daysLeft)}, {typeDef.dueDateLabel.toLowerCase()} {formatDate(license.expiryDate)}
+              </p>
+            </div>
+          </div>
+          <p className={`text-[15px] mt-4 ${urgent ? "text-critical" : "text-ink-soft"}`} aria-hidden="true">
+            {describeDays(daysLeft)}, {daysLeft < 0 ? "on" : "renew by"} {formatDate(license.expiryDate)}
+          </p>
+        </header>
+
+        {isRenewing && (
+          <section className="border-t border-line-strong pt-6 mt-10" aria-labelledby="renew-heading">
+            <h2 id="renew-heading" className="text-[15px] font-semibold text-ink mb-1">
+              Renew
+            </h2>
+            <p className="text-[14px] text-ink-faint mb-4">
+              Currently due {formatDate(license.expiryDate)}. Reminders restart from the new date.
+            </p>
+            <div className="flex items-end gap-2 flex-wrap">
+              <div>
+                <label htmlFor="renew-date" className="block text-[13px] font-medium text-ink-soft mb-1.5">
+                  New {typeDef.dueDateLabel.toLowerCase()}
+                </label>
                 <input
+                  id="renew-date"
+                  type="date"
+                  value={renewDate}
+                  onChange={(e) => setRenewDate(e.target.value)}
+                  className={inputClass}
+                />
+              </div>
+              <button
+                onClick={handleConfirmRenew}
+                disabled={submitting || !renewDate}
+                className={primaryButton}
+              >
+                {submitting ? "Renewing…" : "Confirm renewal"}
+              </button>
+              <button
+                onClick={() => {
+                  setIsRenewing(false);
+                  setError("");
+                }}
+                className="text-[14px] text-ink-soft hover:text-ink px-3 py-2"
+              >
+                Cancel
+              </button>
+            </div>
+            {error && (
+              <p role="alert" className="text-[13px] text-critical border-s-2 border-critical ps-3 py-1 mt-4">
+                {error}
+              </p>
+            )}
+          </section>
+        )}
+
+        {isEditing ? (
+          <section className="border-t border-line-strong pt-6 mt-10" aria-labelledby="edit-heading">
+            <h2 id="edit-heading" className="text-[15px] font-semibold text-ink mb-4">
+              Edit details
+            </h2>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-4 mb-6">
+              <div>
+                <label htmlFor="edit-name" className="block text-[13px] font-medium text-ink-soft mb-1.5">
+                  {typeDef.itemNameLabel}
+                </label>
+                <input
+                  id="edit-name"
                   type="text"
                   value={editName}
                   onChange={(e) => setEditName(e.target.value)}
-                  placeholder={typeDef.itemNameLabel}
-                  className="bg-paper border border-line rounded-lg px-3 py-2 text-[14px] focus:outline-none focus:ring-2 focus:ring-brand/25 focus:border-brand"
+                  className={inputClass}
                 />
+              </div>
+              <div>
+                <label htmlFor="edit-expiry" className="block text-[13px] font-medium text-ink-soft mb-1.5">
+                  {typeDef.dueDateLabel}
+                </label>
                 <input
+                  id="edit-expiry"
                   type="date"
                   value={editExpiryDate}
                   onChange={(e) => setEditExpiryDate(e.target.value)}
-                  className="bg-paper border border-line rounded-lg px-3 py-2 text-[14px] focus:outline-none focus:ring-2 focus:ring-brand/25 focus:border-brand"
+                  className={inputClass}
                 />
-                {typeDef.fields.map((f) =>
-                  f.type === "select" ? (
+              </div>
+              {typeDef.fields.map((f) => (
+                <div key={f.key}>
+                  <label htmlFor={`edit-${f.key}`} className="block text-[13px] font-medium text-ink-soft mb-1.5">
+                    {f.label}
+                    {f.required ? "" : <span className="text-ink-faint font-normal"> (optional)</span>}
+                  </label>
+                  {f.type === "select" ? (
                     <select
-                      key={f.key}
+                      id={`edit-${f.key}`}
                       required={f.required}
                       value={editFieldValues[f.key] || f.options?.[0] || ""}
                       onChange={(e) => setEditFieldValues((prev) => ({ ...prev, [f.key]: e.target.value }))}
-                      className="bg-paper border border-line rounded-lg px-3 py-2 text-[14px] focus:outline-none focus:ring-2 focus:ring-brand/25 focus:border-brand"
+                      className={inputClass}
                     >
                       {f.options?.map((o) => (
                         <option key={o} value={o}>
@@ -260,118 +334,120 @@ export default function LicenseDetailClient({
                     </select>
                   ) : (
                     <input
-                      key={f.key}
+                      id={`edit-${f.key}`}
                       type={f.type}
                       required={f.required}
                       value={editFieldValues[f.key] || ""}
                       onChange={(e) => setEditFieldValues((prev) => ({ ...prev, [f.key]: e.target.value }))}
-                      placeholder={f.required ? `${f.label} (required)` : f.label}
-                      className="bg-paper border border-line rounded-lg px-3 py-2 text-[14px] focus:outline-none focus:ring-2 focus:ring-brand/25 focus:border-brand"
+                      className={inputClass}
                     />
-                  )
-                )}
+                  )}
+                </div>
+              ))}
+              <div className="sm:col-span-2">
+                <label htmlFor="edit-notes" className="block text-[13px] font-medium text-ink-soft mb-1.5">
+                  Notes
+                </label>
                 <input
+                  id="edit-notes"
                   type="text"
                   value={editNotes}
                   onChange={(e) => setEditNotes(e.target.value)}
-                  placeholder="Notes"
-                  className="sm:col-span-2 bg-paper border border-line rounded-lg px-3 py-2 text-[14px] focus:outline-none focus:ring-2 focus:ring-brand/25 focus:border-brand"
+                  className={inputClass}
                 />
               </div>
-              {error && (
-                <p className="text-[13px] text-critical bg-critical-soft rounded-lg px-3 py-2 mb-4">{error}</p>
-              )}
-              <div className="flex items-center gap-2">
-                <button
-                  onClick={handleSaveEdit}
-                  disabled={submitting}
-                  className="bg-brand text-white text-[13px] font-medium rounded-lg px-4 py-2 hover:bg-brand-dark transition disabled:opacity-50"
-                >
-                  {submitting ? "Saving…" : "Save"}
-                </button>
-                <button
-                  onClick={() => {
-                    setIsEditing(false);
-                    setError("");
-                  }}
-                  className="text-[13px] text-ink-soft hover:text-ink px-4 py-2"
-                >
-                  Cancel
-                </button>
-              </div>
             </div>
-          )}
-
-          {isRenewing && (
-            <div className="mt-6">
-              <p className="text-[13px] text-ink-faint mb-3">
-                Currently due {new Date(license.expiryDate).toLocaleDateString()}
+            {error && (
+              <p role="alert" className="text-[13px] text-critical border-s-2 border-critical ps-3 py-1 mb-4">
+                {error}
               </p>
-              <div className="flex items-center gap-2 flex-wrap">
-                <input
-                  type="date"
-                  value={renewDate}
-                  onChange={(e) => setRenewDate(e.target.value)}
-                  className="bg-paper border border-line rounded-lg px-3 py-2 text-[14px] focus:outline-none focus:ring-2 focus:ring-brand/25 focus:border-brand"
-                />
-                <button
-                  onClick={handleConfirmRenew}
-                  disabled={submitting || !renewDate}
-                  className="bg-brand text-white text-[13px] font-medium rounded-lg px-4 py-2 hover:bg-brand-dark transition disabled:opacity-50"
-                >
-                  {submitting ? "Renewing…" : "Confirm renewal"}
-                </button>
-                <button
-                  onClick={() => {
-                    setIsRenewing(false);
-                    setError("");
-                  }}
-                  className="text-[13px] text-ink-soft hover:text-ink px-2"
-                >
-                  Cancel
-                </button>
-              </div>
-              {error && (
-                <p className="text-[13px] text-critical bg-critical-soft rounded-lg px-3 py-2 mt-3">{error}</p>
-              )}
+            )}
+            <div className="flex items-center gap-2">
+              <button onClick={handleSaveEdit} disabled={submitting} className={primaryButton}>
+                {submitting ? "Saving…" : "Save changes"}
+              </button>
+              <button
+                onClick={() => {
+                  setIsEditing(false);
+                  setError("");
+                }}
+                className="text-[14px] text-ink-soft hover:text-ink px-3 py-2"
+              >
+                Cancel
+              </button>
             </div>
-          )}
-        </div>
+          </section>
+        ) : (
+          <section className="border-t border-line-strong mt-10" aria-label="Details">
+            <dl className="grid grid-cols-2 sm:grid-cols-4 gap-x-6">
+              {facts.map((f) => (
+                <div key={f.label} className="border-b border-line py-4">
+                  <dt className="text-[13px] text-ink-faint">{f.label}</dt>
+                  <dd className="text-[15px] text-ink mt-1">{f.value}</dd>
+                </div>
+              ))}
+            </dl>
+            {license.notes && (
+              <div className="border-b border-line py-4">
+                <h2 className="text-[13px] text-ink-faint">Notes</h2>
+                <p className="text-[15px] text-ink mt-1 max-w-[70ch] whitespace-pre-line">{license.notes}</p>
+              </div>
+            )}
+          </section>
+        )}
 
-        <div className="bg-surface rounded-2xl border border-line p-6">
-          <h2 className="text-[14px] font-semibold text-ink mb-4">History</h2>
+        <section className="border-t border-line-strong pt-6 mt-10" aria-labelledby="history-heading">
+          <h2 id="history-heading" className="text-[15px] font-semibold text-ink mb-4">
+            History
+          </h2>
           {history.length === 0 ? (
-            <p className="text-[13px] text-ink-faint">No history yet.</p>
+            <p className="text-[14px] text-ink-faint">No history yet.</p>
           ) : (
-            <ol className="space-y-4">
+            <ol>
               {history.map((entry) => (
-                <li key={entry.id} className="flex gap-3">
-                  <div className="w-1.5 h-1.5 rounded-full bg-brand mt-1.5 shrink-0" />
-                  <div>
-                    <p className="text-[13.5px] text-ink leading-snug">{historyLine(entry, typeKey)}</p>
-                    <p className="text-[12px] text-ink-faint mt-0.5">
-                      {new Date(entry.createdAt).toLocaleString()}
-                      {entry.userName ? ` · ${entry.userName}` : ""}
-                    </p>
-                  </div>
+                <li
+                  key={entry.id}
+                  className="grid grid-cols-1 sm:grid-cols-[10rem_1fr] gap-x-6 gap-y-0.5 py-3 border-b border-line"
+                >
+                  <p className="text-[13px] text-ink-faint">
+                    {formatDate(entry.createdAt)}
+                    {entry.userName ? ` · ${entry.userName}` : ""}
+                  </p>
+                  <p className="text-[14px] text-ink leading-snug max-w-[70ch]">{historyLine(entry, typeKey)}</p>
                 </li>
               ))}
             </ol>
           )}
+        </section>
+
+        <div className="mt-12">
+          <button
+            onClick={() => setPendingDelete(true)}
+            className="text-[13px] text-critical underline underline-offset-4 decoration-critical/40 hover:decoration-critical"
+          >
+            Delete this item
+          </button>
         </div>
       </main>
 
       {pendingDelete && (
         <div className="fixed inset-0 bg-ink/40 flex items-center justify-center z-50 px-4">
-          <div className="bg-surface rounded-2xl shadow-xl max-w-sm w-full p-6">
-            <h3 className="text-[15px] font-semibold text-ink mb-2">Delete this item?</h3>
+          <div
+            role="alertdialog"
+            aria-modal="true"
+            aria-labelledby="delete-heading"
+            className="bg-surface rounded-md border border-line shadow-xl max-w-sm w-full p-6"
+          >
+            <h3 id="delete-heading" className="text-[15px] font-semibold text-ink mb-2">
+              Delete this item?
+            </h3>
             <p className="text-[14px] text-ink-faint mb-6">
               &quot;{license.name}&quot; will be permanently removed. This can&apos;t be undone.
             </p>
             <div className="flex items-center justify-end gap-2">
               <button
                 onClick={() => setPendingDelete(false)}
-                className="text-[13px] text-ink-soft hover:text-ink px-4 py-2"
+                className="text-[14px] text-ink-soft hover:text-ink px-3 py-2"
                 disabled={deleting}
               >
                 Cancel
@@ -379,7 +455,7 @@ export default function LicenseDetailClient({
               <button
                 onClick={handleDelete}
                 disabled={deleting}
-                className="bg-critical text-white text-[13px] font-medium rounded-lg px-4 py-2 hover:opacity-90 transition disabled:opacity-50"
+                className="bg-critical text-white text-[14px] font-medium rounded-md px-4 py-2 hover:opacity-90 transition disabled:opacity-50"
               >
                 {deleting ? "Deleting…" : "Delete"}
               </button>
