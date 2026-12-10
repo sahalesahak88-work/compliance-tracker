@@ -509,38 +509,53 @@ export function createCpdEntry(data: {
   actor?: { id: string; name: string } | null;
 }): CpdEntry {
   const id = randomUUID();
-  db.prepare(
-    `INSERT INTO cpd_entries (id, licenseId, clinicId, activityDate, title, provider, points, inSpecialty, createdBy, createdByName)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-  ).run(
-    id,
-    data.licenseId,
-    data.clinicId,
-    data.activityDate,
-    data.title,
-    data.provider,
-    data.points,
-    data.inSpecialty ? 1 : 0,
-    data.actor?.id ?? null,
-    data.actor?.name ?? null
-  );
-  recordLicenseHistory(
-    data.licenseId,
-    "cpd_added",
-    { cpd: { from: null, to: `${data.title} (${data.points} points)` } },
-    data.actor
-  );
+  // Entry and its history event commit together.
+  db.exec("BEGIN");
+  try {
+    db.prepare(
+      `INSERT INTO cpd_entries (id, licenseId, clinicId, activityDate, title, provider, points, inSpecialty, createdBy, createdByName)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    ).run(
+      id,
+      data.licenseId,
+      data.clinicId,
+      data.activityDate,
+      data.title,
+      data.provider,
+      data.points,
+      data.inSpecialty ? 1 : 0,
+      data.actor?.id ?? null,
+      data.actor?.name ?? null
+    );
+    recordLicenseHistory(
+      data.licenseId,
+      "cpd_added",
+      { cpd: { from: null, to: `${data.title} (${data.points} points)` } },
+      data.actor
+    );
+    db.exec("COMMIT");
+  } catch (err) {
+    db.exec("ROLLBACK");
+    throw err;
+  }
   return getCpdEntry(id)!;
 }
 
 export function deleteCpdEntry(entry: CpdEntry, actor?: { id: string; name: string } | null): void {
-  db.prepare(`DELETE FROM cpd_entries WHERE id = ?`).run(entry.id);
-  recordLicenseHistory(
-    entry.licenseId,
-    "cpd_removed",
-    { cpd: { from: `${entry.title} (${entry.points} points)`, to: null } },
-    actor
-  );
+  db.exec("BEGIN");
+  try {
+    db.prepare(`DELETE FROM cpd_entries WHERE id = ?`).run(entry.id);
+    recordLicenseHistory(
+      entry.licenseId,
+      "cpd_removed",
+      { cpd: { from: `${entry.title} (${entry.points} points)`, to: null } },
+      actor
+    );
+    db.exec("COMMIT");
+  } catch (err) {
+    db.exec("ROLLBACK");
+    throw err;
+  }
 }
 
 // ---------- Phase 1.7: category types ----------
