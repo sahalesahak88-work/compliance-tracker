@@ -18,6 +18,7 @@ const MONTHS_LONG = [
 ];
 
 const DATE_ONLY = /^(\d{4})-(\d{2})-(\d{2})$/;
+const SLASH_DATE = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/;
 
 function compose(y: number, m: number, d: number): string {
   return `${String(d).padStart(2, "0")} ${MONTHS[m - 1]} ${y}`;
@@ -46,12 +47,14 @@ export function formatDate(value: string | Date | null | undefined): string {
   if (value === null || value === undefined || value === "") return "";
   if (typeof value === "string") {
     const m = DATE_ONLY.exec(value.trim());
-    if (m) return compose(Number(m[1]), Number(m[2]), Number(m[3]));
-    // Older non-ISO calendar dates with no time ("06/09/2027" from early
-    // CSV imports) are calendar days too: no Dubai conversion.
-    if (!/\d:\d/.test(value)) {
-      const [y, mo, d] = isoDateParts(value.trim());
-      if (Number.isFinite(y) && Number.isFinite(mo) && Number.isFinite(d)) return compose(y, mo, d);
+    if (m && +m[2] >= 1 && +m[2] <= 12 && +m[3] >= 1 && +m[3] <= 31) {
+      return compose(Number(m[1]), Number(m[2]), Number(m[3]));
+    }
+    // Older slash dates from early CSV imports ("06/09/2027", read the
+    // way JS Date reads them: month/day/year) are calendar days too.
+    const slash = SLASH_DATE.exec(value.trim());
+    if (slash && +slash[1] >= 1 && +slash[1] <= 12 && +slash[2] >= 1 && +slash[2] <= 31) {
+      return compose(Number(slash[3]), Number(slash[1]), Number(slash[2]));
     }
   }
   const instant = typeof value === "string" ? toInstant(value.trim()) : value;
@@ -76,6 +79,8 @@ export function isoDateParts(value: string): [number, number, number] {
   if (/^\d{4}-\d{2}-\d{2}/.test(value)) {
     return [Number(value.slice(0, 4)), Number(value.slice(5, 7)), Number(value.slice(8, 10))];
   }
+  const slash = SLASH_DATE.exec(value.trim());
+  if (slash) return [Number(slash[3]), Number(slash[1]), Number(slash[2])];
   const d = new Date(value);
   return [d.getFullYear(), d.getMonth() + 1, d.getDate()];
 }

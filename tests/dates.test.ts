@@ -46,3 +46,10 @@ describe("legacy calendar dates", () => {
     expect(formatDate("06/09/2027")).toBe("09 Jun 2027");
   });
 });
+
+describe("edge values", () => {
+  it("keeps zoned text dates on their written day and rejects junk ISO", () => {
+    expect(formatDate("09 Jun 2027 GMT")).toBe("09 Jun 2027");
+    expect(formatDate("2027-06-09x")).toBe("2027-06-09x");
+  });
+});
