@@ -84,3 +84,33 @@ export function isoDateParts(value: string): [number, number, number] {
   const d = new Date(value);
   return [d.getFullYear(), d.getMonth() + 1, d.getDate()];
 }
+
+// Reads a date typed into a CSV import and returns it as ISO
+// "yyyy-mm-dd", or null if it can't be read with certainty.
+// Accepts: 2027-06-09, 09/06/2027, 9-6-2027, 09.06.2027, 09 Jun 2027,
+// 9 June 2027. Numeric dates are always day first (UAE format), never
+// US month/day. Impossible days such as 31/02/2027 are rejected.
+export function parseImportDate(value: string | null | undefined): string | null {
+  const s = (value ?? "").trim();
+  if (!s) return null;
+  let y: number, m: number, d: number;
+  let match: RegExpExecArray | null;
+  if ((match = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(s))) {
+    [y, m, d] = [+match[1], +match[2], +match[3]];
+  } else if ((match = /^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})$/.exec(s))) {
+    [d, m, y] = [+match[1], +match[2], +match[3]];
+  } else if ((match = /^(\d{1,2})[\s-]+([A-Za-z]+)\.?,?[\s-]+(\d{4})$/.exec(s))) {
+    const name = match[2].toLowerCase();
+    const idx = name.length >= 3
+      ? MONTHS_LONG.findIndex((full) => full.toLowerCase().startsWith(name) || (name === "sept" && full === "September"))
+      : -1;
+    if (idx < 0) return null;
+    [d, m, y] = [+match[1], idx + 1, +match[3]];
+  } else {
+    return null;
+  }
+  if (m < 1 || m > 12 || d < 1 || y < 1900 || y > 2200) return null;
+  const daysInMonth = new Date(Date.UTC(y, m, 0)).getUTCDate();
+  if (d > daysInMonth) return null;
+  return `${y}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+}

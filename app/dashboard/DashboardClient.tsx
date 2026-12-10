@@ -108,8 +108,15 @@ export default function DashboardClient({
       }
 
       if (data.errors.length > 0) {
+        // Server rows count data rows from 1; +1 for the header line so
+        // the number matches the row the user sees in their spreadsheet.
+        const details = (data.errors as { row: number; reason: string }[])
+          .slice(0, 3)
+          .map((err) => `Row ${err.row + 1}: ${err.reason}`)
+          .join(" ");
+        const more = data.errors.length > 3 ? ` (+${data.errors.length - 3} more)` : "";
         showToast(
-          `Imported ${data.created.length} items, skipped ${data.errors.length} (check row formatting).`,
+          `Imported ${data.created.length} items, skipped ${data.errors.length}. ${details}${more}`,
           data.created.length > 0 ? "info" : "error"
         );
       } else {
