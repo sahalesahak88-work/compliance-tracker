@@ -62,11 +62,9 @@ export default function CalendarView({ licenses }: { licenses: License[] }) {
   }
 
   function daysUntil(dateStr: string) {
-    const d = new Date(dateStr);
-    d.setHours(0, 0, 0, 0);
-    const t = new Date();
-    t.setHours(0, 0, 0, 0);
-    return Math.ceil((d.getTime() - t.getTime()) / (1000 * 60 * 60 * 24));
+    // Same calendar days as the grid and the Dubai "today" highlight.
+    const [y, m, d] = isoDateParts(dateStr);
+    return Math.round((Date.UTC(y, m - 1, d) - Date.UTC(todayYear, todayMonth - 1, todayDay)) / 86400000);
   }
 
   return (

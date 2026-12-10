@@ -62,7 +62,7 @@ export function buildClinicDigest(
       id: l.id,
       name: l.name,
       typeLabel: getTypeDef(l.typeKey || "license_permit").label,
-      expiryDate: l.expiryDate.slice(0, 10),
+      expiryDate: l.expiryDate,
       daysLeft,
       renewalStage: renewal ? renewal.stage : null,
     };
