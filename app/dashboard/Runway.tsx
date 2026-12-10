@@ -128,9 +128,14 @@ export default function Runway({ items }: { items: RunwayItem[] }) {
             <div className="relative h-6 text-[12px] text-ink-faint">
               {MARKS.map((m) => {
                 const left = (m.day / HORIZON_DAYS) * 100;
-                const edge = m.day === 0 ? "" : m.day === HORIZON_DAYS ? "-translate-x-full" : "-translate-x-1/2";
+                const edge =
+                  m.day === 0
+                    ? ""
+                    : m.day === HORIZON_DAYS
+                      ? "-translate-x-full rtl:translate-x-full"
+                      : "-translate-x-1/2 rtl:translate-x-1/2";
                 return (
-                  <span key={m.day} className={`absolute top-0 whitespace-nowrap ${edge}`} style={{ left: `${left}%` }}>
+                  <span key={m.day} className={`absolute top-0 whitespace-nowrap ${edge}`} style={{ insetInlineStart: `${left}%` }}>
                     {m.label}
                   </span>
                 );
@@ -164,12 +169,12 @@ export default function Runway({ items }: { items: RunwayItem[] }) {
                           key={d}
                           aria-hidden="true"
                           className="absolute top-0 bottom-0 w-px bg-line"
-                          style={{ left: `${(d / HORIZON_DAYS) * 100}%` }}
+                          style={{ insetInlineStart: `${(d / HORIZON_DAYS) * 100}%` }}
                         />
                       ))}
-                      <span aria-hidden="true" className="absolute top-0 bottom-0 left-0 w-px bg-ink" />
+                      <span aria-hidden="true" className="absolute top-0 bottom-0 start-0 w-px bg-ink" />
                       <span
-                        className={`runway-capsule absolute left-0 top-1 bottom-1 rounded-full ${fillFor(r.daysLeft)} ${beyond ? "rounded-r-none" : ""}`}
+                        className={`runway-capsule absolute start-0 top-1 bottom-1 rounded-full ${fillFor(r.daysLeft)} ${beyond ? "rounded-e-none" : ""}`}
                         style={{ width: `max(1.75rem, ${pct}%)` }}
                         aria-hidden="true"
                       />

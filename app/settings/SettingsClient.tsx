@@ -3,6 +3,8 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { CATEGORY_TYPES } from "@/lib/categoryTypes";
+import DirectionSection from "./DirectionSection";
+import type { Locale } from "@/lib/locale";
 
 type ClinicWithoutPassword = {
   id: string;
@@ -28,11 +30,13 @@ export default function SettingsClient({
   currentUser,
   enabledTypeKeys,
   initialTeamMembers,
+  initialLocale,
 }: {
   clinic: ClinicWithoutPassword;
   currentUser: UserWithoutPassword;
   enabledTypeKeys: string[];
   initialTeamMembers: UserWithoutPassword[];
+  initialLocale: Locale;
 }) {
   const router = useRouter();
   const canManageClinic = currentUser.role === "owner" || currentUser.role === "admin";
@@ -42,7 +46,7 @@ export default function SettingsClient({
       <header className="bg-surface border-b border-line">
         <div className="max-w-2xl mx-auto px-6 py-5 flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-[10px] bg-brand flex items-center justify-center text-white font-semibold text-[15px] shrink-0">
+            <div className="w-9 h-9 rounded-full bg-brand flex items-center justify-center text-white font-semibold text-[15px] shrink-0">
               {clinic.name.charAt(0).toUpperCase()}
             </div>
             <h1 className="text-[15px] font-semibold text-ink leading-tight tracking-[-0.01em]">
@@ -58,11 +62,12 @@ export default function SettingsClient({
         </div>
       </header>
 
-      <main className="max-w-2xl mx-auto px-6 py-12 space-y-8">
+      <main className="max-w-2xl mx-auto px-6 py-12 space-y-14">
         <ProfileSection clinic={clinic} canManage={canManageClinic} />
         <TeamSection currentUser={currentUser} initialTeamMembers={initialTeamMembers} />
         <CategoryTypesSection enabledTypeKeys={enabledTypeKeys} canManage={canManageClinic} />
         <PasswordSection />
+        <DirectionSection initialLocale={initialLocale} />
       </main>
     </div>
   );
@@ -101,7 +106,7 @@ function ProfileSection({
   }
 
   return (
-    <section className="bg-surface rounded-2xl border border-line p-7">
+    <section className="border-t border-line-strong pt-6">
       <h2 className="text-[15px] font-semibold text-ink mb-1">Clinic profile</h2>
       <p className="text-[13px] text-ink-faint mb-5">
         Your clinic name and primary regulating authority — shared across
@@ -109,7 +114,7 @@ function ProfileSection({
       </p>
 
       {!canManage && (
-        <p className="text-[13px] text-ink-faint bg-paper rounded-lg px-3 py-2 mb-4">
+        <p className="text-[13px] text-ink-faint bg-paper rounded-md px-3 py-2 mb-4">
           Only owners and admins can edit the clinic profile.
         </p>
       )}
@@ -123,7 +128,7 @@ function ProfileSection({
             type="text"
             value={name}
             onChange={(e) => setName(e.target.value)}
-            className="w-full bg-paper border border-line rounded-lg px-3 py-2 text-[14px] focus:outline-none focus:ring-2 focus:ring-brand/25 focus:border-brand transition"
+            className="w-full bg-surface border border-line-strong rounded-md px-3 py-2 text-[14px] focus:outline-none focus:ring-1 focus:ring-ink focus:border-ink transition"
           />
         </div>
         <div>
@@ -133,7 +138,7 @@ function ProfileSection({
           <select
             value={authority}
             onChange={(e) => setAuthority(e.target.value)}
-            className="w-full bg-paper border border-line rounded-lg px-3 py-2 text-[14px] focus:outline-none focus:ring-2 focus:ring-brand/25 focus:border-brand transition"
+            className="w-full bg-surface border border-line-strong rounded-md px-3 py-2 text-[14px] focus:outline-none focus:ring-1 focus:ring-ink focus:border-ink transition"
           >
             {AUTHORITIES.map((a) => (
               <option key={a} value={a}>
@@ -150,7 +155,7 @@ function ProfileSection({
             type="email"
             value={clinic.email}
             disabled
-            className="w-full bg-paper border border-line rounded-lg px-3 py-2 text-[14px] text-ink-faint cursor-not-allowed"
+            className="w-full bg-surface border border-line-strong rounded-md px-3 py-2 text-[14px] text-ink-faint cursor-not-allowed"
           />
           <p className="text-[12px] text-ink-faint mt-1">
             Legacy field from before team accounts — no longer used to log in.
@@ -160,7 +165,7 @@ function ProfileSection({
 
       {message && (
         <p
-          className={`text-[13px] rounded-lg px-3 py-2 mt-4 ${
+          className={`text-[13px] rounded-md px-3 py-2 mt-4 ${
             message.type === "success"
               ? "text-good bg-good-soft"
               : "text-critical bg-critical-soft"
@@ -174,7 +179,7 @@ function ProfileSection({
         <button
           onClick={handleSave}
           disabled={saving || !name.trim()}
-          className="bg-brand text-white rounded-lg px-4 py-2 text-[14px] font-medium hover:bg-brand-dark transition disabled:opacity-50 mt-5"
+          className="bg-ink text-white rounded-md px-4 py-2 text-[14px] font-medium hover:bg-brand-dark transition disabled:opacity-50 mt-5"
         >
           {saving ? "Saving…" : "Save profile"}
         </button>
@@ -237,7 +242,7 @@ function TeamSection({
   }
 
   return (
-    <section className="bg-surface rounded-2xl border border-line p-7">
+    <section className="border-t border-line-strong pt-6">
       <div className="flex items-start justify-between mb-1">
         <div>
           <h2 className="text-[15px] font-semibold text-ink mb-1">Team</h2>
@@ -255,11 +260,11 @@ function TeamSection({
         )}
       </div>
 
-      <ul className="space-y-2 mb-2">
+      <ul className="border-t border-line mb-2">
         {members.map((m) => (
           <li
             key={m.id}
-            className="flex items-center justify-between gap-3 rounded-lg border border-line px-3 py-2.5"
+            className="flex items-center justify-between gap-3 border-b border-line py-3"
           >
             <div className="min-w-0">
               <div className="text-[14px] font-medium text-ink truncate">
@@ -281,7 +286,7 @@ function TeamSection({
                   // avoids offering a control their request would get
                   // rejected for.
                   disabled={m.role === "owner" && currentUser.role !== "owner"}
-                  className="bg-paper border border-line rounded-md px-2 py-1 text-[12.5px] focus:outline-none focus:ring-2 focus:ring-brand/25 disabled:opacity-60 disabled:cursor-not-allowed"
+                  className="bg-surface border border-line-strong rounded-md px-2 py-1 text-[12.5px] focus:outline-none focus:ring-2 focus:ring-brand/25 disabled:opacity-60 disabled:cursor-not-allowed"
                 >
                   {currentUser.role === "owner" && <option value="owner">Owner</option>}
                   <option value="admin">Admin</option>
@@ -307,7 +312,7 @@ function TeamSection({
 
       {message && (
         <p
-          className={`text-[13px] rounded-lg px-3 py-2 mt-3 ${
+          className={`text-[13px] rounded-md px-3 py-2 mt-3 ${
             message.type === "success"
               ? "text-good bg-good-soft"
               : "text-critical bg-critical-soft"
@@ -377,7 +382,7 @@ function AddTeammateForm({
             type="text"
             value={name}
             onChange={(e) => setName(e.target.value)}
-            className="w-full bg-paper border border-line rounded-lg px-3 py-2 text-[14px] focus:outline-none focus:ring-2 focus:ring-brand/25 focus:border-brand transition"
+            className="w-full bg-surface border border-line-strong rounded-md px-3 py-2 text-[14px] focus:outline-none focus:ring-1 focus:ring-ink focus:border-ink transition"
           />
         </div>
         <div>
@@ -385,7 +390,7 @@ function AddTeammateForm({
           <select
             value={role}
             onChange={(e) => setRole(e.target.value as "admin" | "member")}
-            className="w-full bg-paper border border-line rounded-lg px-3 py-2 text-[14px] focus:outline-none focus:ring-2 focus:ring-brand/25 focus:border-brand transition"
+            className="w-full bg-surface border border-line-strong rounded-md px-3 py-2 text-[14px] focus:outline-none focus:ring-1 focus:ring-ink focus:border-ink transition"
           >
             <option value="member">Member</option>
             <option value="admin">Admin</option>
@@ -398,7 +403,7 @@ function AddTeammateForm({
           type="email"
           value={email}
           onChange={(e) => setEmail(e.target.value)}
-          className="w-full bg-paper border border-line rounded-lg px-3 py-2 text-[14px] focus:outline-none focus:ring-2 focus:ring-brand/25 focus:border-brand transition"
+          className="w-full bg-surface border border-line-strong rounded-md px-3 py-2 text-[14px] focus:outline-none focus:ring-1 focus:ring-ink focus:border-ink transition"
         />
       </div>
       <div>
@@ -410,19 +415,19 @@ function AddTeammateForm({
           value={password}
           onChange={(e) => setPassword(e.target.value)}
           placeholder="At least 8 characters"
-          className="w-full bg-paper border border-line rounded-lg px-3 py-2 text-[14px] focus:outline-none focus:ring-2 focus:ring-brand/25 focus:border-brand transition"
+          className="w-full bg-surface border border-line-strong rounded-md px-3 py-2 text-[14px] focus:outline-none focus:ring-1 focus:ring-ink focus:border-ink transition"
         />
       </div>
 
       {error && (
-        <p className="text-[13px] text-critical bg-critical-soft rounded-lg px-3 py-2">{error}</p>
+        <p className="text-[13px] text-critical bg-critical-soft rounded-md px-3 py-2">{error}</p>
       )}
 
       <div className="flex items-center gap-2">
         <button
           onClick={handleSubmit}
           disabled={saving || !name.trim() || !email.trim() || password.length < 8}
-          className="bg-brand text-white rounded-lg px-4 py-2 text-[14px] font-medium hover:bg-brand-dark transition disabled:opacity-50"
+          className="bg-ink text-white rounded-md px-4 py-2 text-[14px] font-medium hover:bg-brand-dark transition disabled:opacity-50"
         >
           {saving ? "Adding…" : "Add teammate"}
         </button>
@@ -485,7 +490,7 @@ function CategoryTypesSection({
   }
 
   return (
-    <section className="bg-surface rounded-2xl border border-line p-7">
+    <section className="border-t border-line-strong pt-6">
       <h2 className="text-[15px] font-semibold text-ink mb-1">What you track</h2>
       <p className="text-[13px] text-ink-faint mb-5">
         Turning a type off hides it from your dashboard — items you&apos;ve
@@ -494,20 +499,20 @@ function CategoryTypesSection({
       </p>
 
       {!canManage && (
-        <p className="text-[13px] text-ink-faint bg-paper rounded-lg px-3 py-2 mb-4">
+        <p className="text-[13px] text-ink-faint bg-paper rounded-md px-3 py-2 mb-4">
           Only owners and admins can change this.
         </p>
       )}
 
-      <div className="space-y-2">
+      <div className="border-t border-line">
         {CATEGORY_TYPES.map((t) => {
           const checked = selected.has(t.key);
           return (
             <label
               key={t.key}
-              className={`flex items-start gap-3 rounded-lg border px-3 py-2.5 transition ${
+              className={`flex items-start gap-3 border-b border-line px-1 py-3 transition ${
                 canManage ? "cursor-pointer" : "cursor-not-allowed opacity-60"
-              } ${checked ? "border-brand bg-brand/5" : "border-line bg-paper hover:border-ink-faint"}`}
+              } ${checked ? "bg-brand-soft/50" : "hover:bg-surface"}`}
             >
               <input
                 type="checkbox"
@@ -527,7 +532,7 @@ function CategoryTypesSection({
 
       {message && (
         <p
-          className={`text-[13px] rounded-lg px-3 py-2 mt-4 ${
+          className={`text-[13px] rounded-md px-3 py-2 mt-4 ${
             message.type === "success"
               ? "text-good bg-good-soft"
               : "text-critical bg-critical-soft"
@@ -541,7 +546,7 @@ function CategoryTypesSection({
         <button
           onClick={handleSave}
           disabled={saving}
-          className="bg-brand text-white rounded-lg px-4 py-2 text-[14px] font-medium hover:bg-brand-dark transition disabled:opacity-50 mt-5"
+          className="bg-ink text-white rounded-md px-4 py-2 text-[14px] font-medium hover:bg-brand-dark transition disabled:opacity-50 mt-5"
         >
           {saving ? "Saving…" : "Save changes"}
         </button>
@@ -586,7 +591,7 @@ function PasswordSection() {
   }
 
   return (
-    <section className="bg-surface rounded-2xl border border-line p-7">
+    <section className="border-t border-line-strong pt-6">
       <h2 className="text-[15px] font-semibold text-ink mb-1">Your password</h2>
       <p className="text-[13px] text-ink-faint mb-5">
         Changes the password for your account only — at least 8 characters.
@@ -601,7 +606,7 @@ function PasswordSection() {
             type="password"
             value={currentPassword}
             onChange={(e) => setCurrentPassword(e.target.value)}
-            className="w-full bg-paper border border-line rounded-lg px-3 py-2 text-[14px] focus:outline-none focus:ring-2 focus:ring-brand/25 focus:border-brand transition"
+            className="w-full bg-surface border border-line-strong rounded-md px-3 py-2 text-[14px] focus:outline-none focus:ring-1 focus:ring-ink focus:border-ink transition"
           />
         </div>
         <div>
@@ -612,7 +617,7 @@ function PasswordSection() {
             type="password"
             value={newPassword}
             onChange={(e) => setNewPassword(e.target.value)}
-            className="w-full bg-paper border border-line rounded-lg px-3 py-2 text-[14px] focus:outline-none focus:ring-2 focus:ring-brand/25 focus:border-brand transition"
+            className="w-full bg-surface border border-line-strong rounded-md px-3 py-2 text-[14px] focus:outline-none focus:ring-1 focus:ring-ink focus:border-ink transition"
           />
         </div>
         <div>
@@ -623,14 +628,14 @@ function PasswordSection() {
             type="password"
             value={confirmPassword}
             onChange={(e) => setConfirmPassword(e.target.value)}
-            className="w-full bg-paper border border-line rounded-lg px-3 py-2 text-[14px] focus:outline-none focus:ring-2 focus:ring-brand/25 focus:border-brand transition"
+            className="w-full bg-surface border border-line-strong rounded-md px-3 py-2 text-[14px] focus:outline-none focus:ring-1 focus:ring-ink focus:border-ink transition"
           />
         </div>
       </div>
 
       {message && (
         <p
-          className={`text-[13px] rounded-lg px-3 py-2 mt-4 ${
+          className={`text-[13px] rounded-md px-3 py-2 mt-4 ${
             message.type === "success"
               ? "text-good bg-good-soft"
               : "text-critical bg-critical-soft"
@@ -643,7 +648,7 @@ function PasswordSection() {
       <button
         onClick={handleSave}
         disabled={saving || !currentPassword || !newPassword || !confirmPassword}
-        className="bg-brand text-white rounded-lg px-4 py-2 text-[14px] font-medium hover:bg-brand-dark transition disabled:opacity-50 mt-5"
+        className="bg-ink text-white rounded-md px-4 py-2 text-[14px] font-medium hover:bg-brand-dark transition disabled:opacity-50 mt-5"
       >
         {saving ? "Saving…" : "Change password"}
       </button>

@@ -56,31 +56,27 @@ export default function OnboardingPage() {
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-paper px-4 py-10">
-      <div className="w-full max-w-lg">
-        <div className="w-10 h-10 rounded-lg bg-brand flex items-center justify-center text-white font-semibold mb-6">
-          C
-        </div>
-        <div className="bg-surface rounded-2xl border border-line p-8">
-          <h1 className="text-xl font-semibold text-ink mb-1">
+    <div className="min-h-screen bg-paper px-6 py-12 sm:py-16">
+      <div className="w-full max-w-xl mx-auto">
+        <p className="text-[13px] text-ink-faint mb-10">Compliance Tracker · Step 2 of 2</p>
+        <div>
+          <h1 className="text-[24px] font-semibold text-ink tracking-[-0.015em] leading-tight mb-2">
             What do you need to track?
           </h1>
-          <p className="text-ink-faint text-[14px] mb-6">
+          <p className="text-ink-faint text-[15px] mb-8 max-w-[60ch]">
             Pick the types of items relevant to your clinic. You can change
             this anytime from settings — unselected types won&apos;t clutter
             your dashboard.
           </p>
 
-          <div className="space-y-2">
+          <div className="border-t border-line-strong">
             {CATEGORY_TYPE_OPTIONS.map((option) => {
               const checked = selected.has(option.key);
               return (
                 <label
                   key={option.key}
-                  className={`flex items-start gap-3 rounded-lg border px-3 py-2.5 cursor-pointer transition ${
-                    checked
-                      ? "border-brand bg-brand/5"
-                      : "border-line bg-paper hover:border-ink-faint"
+                  className={`flex items-start gap-3 border-b border-line px-1 py-3.5 cursor-pointer transition ${
+                    checked ? "bg-brand-soft/50" : "hover:bg-surface"
                   }`}
                 >
                   <input
@@ -103,7 +99,7 @@ export default function OnboardingPage() {
           </div>
 
           {error && (
-            <p className="text-[13px] text-critical bg-critical-soft rounded-lg px-3 py-2 mt-4">
+            <p role="alert" className="text-[13px] text-critical border-s-2 border-critical ps-3 py-1 mt-4">
               {error}
             </p>
           )}
@@ -111,7 +107,7 @@ export default function OnboardingPage() {
           <button
             onClick={handleContinue}
             disabled={loading}
-            className="w-full bg-brand text-white rounded-lg py-2.5 text-[14px] font-medium hover:bg-brand-dark transition disabled:opacity-50 mt-6"
+            className="bg-ink text-white rounded-md px-5 py-2.5 text-[15px] font-medium hover:bg-brand-dark transition disabled:opacity-50 mt-8"
           >
             {loading ? "Saving…" : "Continue to dashboard"}
           </button>
