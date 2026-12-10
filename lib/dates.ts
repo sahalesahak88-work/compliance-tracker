@@ -47,6 +47,12 @@ export function formatDate(value: string | Date | null | undefined): string {
   if (typeof value === "string") {
     const m = DATE_ONLY.exec(value.trim());
     if (m) return compose(Number(m[1]), Number(m[2]), Number(m[3]));
+    // Older non-ISO calendar dates with no time ("06/09/2027" from early
+    // CSV imports) are calendar days too: no Dubai conversion.
+    if (!/\d:\d/.test(value)) {
+      const [y, mo, d] = isoDateParts(value.trim());
+      if (Number.isFinite(y) && Number.isFinite(mo) && Number.isFinite(d)) return compose(y, mo, d);
+    }
   }
   const instant = typeof value === "string" ? toInstant(value.trim()) : value;
   if (Number.isNaN(instant.getTime())) return typeof value === "string" ? value : "";

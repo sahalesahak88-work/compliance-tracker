@@ -40,3 +40,9 @@ describe("isoDateParts", () => {
     expect(isoDateParts("06/09/2027")).toEqual([2027, 6, 9]);
   });
 });
+
+describe("legacy calendar dates", () => {
+  it("formats non-ISO date-only values as calendar days", () => {
+    expect(formatDate("06/09/2027")).toBe("09 Jun 2027");
+  });
+});
