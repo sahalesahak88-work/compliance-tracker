@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getAuthenticatedClinic, getRequestActor } from "@/lib/session";
+import { getRequestActor, requireUser } from "@/lib/session";
 import { createLicenses, LICENSE_OPTIONAL_FIELDS, type LicenseOptionalField } from "@/lib/models";
 import { CATEGORY_TYPES, getCategoryType } from "@/lib/categoryTypes";
 
@@ -7,10 +7,9 @@ const VALID_CATEGORIES = ["Facility", "Staff", "Equipment", "Insurance", "Other"
 const VALID_TYPE_KEYS = CATEGORY_TYPES.map((t) => t.key);
 
 export async function POST(req: NextRequest) {
-  const clinic = getAuthenticatedClinic(req);
-  if (!clinic) {
-    return NextResponse.json({ error: "Not authenticated." }, { status: 401 });
-  }
+  const auth = requireUser(req);
+  if (auth instanceof NextResponse) return auth;
+  const { clinic } = auth;
 
   const body = await req.json();
   const rows = Array.isArray(body.licenses) ? body.licenses : [];
