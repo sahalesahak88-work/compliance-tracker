@@ -55,14 +55,17 @@ export function resetRateLimit(key: string): void {
   buckets.delete(key);
 }
 
-// Best-effort client IP. Behind a proxy/load balancer the first
-// x-forwarded-for entry is the original client; falls back to a
-// shared "unknown" bucket when no header is present (local dev).
+// Best-effort client IP. The app runs behind one trusted proxy
+// (Railway's edge), which appends the address it saw to
+// x-forwarded-for. Earlier entries come from the client itself and can
+// be spoofed to dodge rate limits, so only the last hop is trusted.
+// Falls back to x-real-ip, then a shared "unknown" bucket (local dev).
 export function getClientIp(req: NextRequest): string {
   const forwarded = req.headers.get("x-forwarded-for");
   if (forwarded) {
-    const first = forwarded.split(",")[0]?.trim();
-    if (first) return first;
+    const hops = forwarded.split(",").map((h) => h.trim()).filter(Boolean);
+    const last = hops[hops.length - 1];
+    if (last) return last;
   }
   return req.headers.get("x-real-ip")?.trim() || "unknown";
 }

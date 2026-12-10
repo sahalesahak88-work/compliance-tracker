@@ -132,7 +132,7 @@ export function createClinic(data: {
 
 export function getClinicByEmail(email: string): Clinic | undefined {
   const row = db
-    .prepare(`SELECT * FROM clinics WHERE email = ?`)
+    .prepare(`SELECT * FROM clinics WHERE lower(email) = lower(?)`)
     .get(email);
   return row ? (JSON.parse(JSON.stringify(row)) as Clinic) : undefined;
 }
@@ -185,7 +185,7 @@ export function createUser(data: {
 }
 
 export function getUserByEmail(email: string): User | undefined {
-  const row = db.prepare(`SELECT * FROM users WHERE email = ?`).get(email);
+  const row = db.prepare(`SELECT * FROM users WHERE lower(email) = lower(?)`).get(email);
   return row ? (JSON.parse(JSON.stringify(row)) as User) : undefined;
 }
 

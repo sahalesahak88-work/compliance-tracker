@@ -3,6 +3,7 @@ import { Resend } from "resend";
 import { getUserByEmail, createPasswordReset } from "@/lib/models";
 import { generateResetToken, hashResetToken } from "@/lib/auth";
 import { getClientIp, hitRateLimit, tooManyRequests } from "@/lib/rateLimit";
+import { escapeHtml } from "@/lib/email";
 
 const FROM_EMAIL = process.env.REMINDER_FROM_EMAIL || "reminders@yourdomain.com";
 const RESET_TOKEN_TTL_MS = 60 * 60 * 1000; // 1 hour
@@ -67,7 +68,7 @@ export async function POST(req: NextRequest) {
         to: user.email,
         subject: "Reset your Compliance Tracker password",
         html: `
-          <p>Hi ${user.name},</p>
+          <p>Hi ${escapeHtml(user.name)},</p>
           <p>
             We received a request to reset your Compliance Tracker password.
             Click the link below to choose a new one — it expires in 1 hour:
