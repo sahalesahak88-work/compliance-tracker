@@ -3,8 +3,11 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import type { License, LicenseHistoryEntry } from "@/lib/models";
+import type { License, LicenseHistoryEntry, LicenseDocument } from "@/lib/models";
 import { getTypeDef, CATEGORY_TYPE_DOT } from "@/lib/categoryTypes";
+import DocumentsPanel from "./DocumentsPanel";
+import RenewalTracker, { type RenewalState } from "./RenewalTracker";
+import { RENEWAL_STAGE_LABELS } from "@/lib/renewalStages";
 import LicenseCapsule, { daysUntil, describeDays } from "@/components/LicenseCapsule";
 
 function formatDate(date: string): string {
@@ -54,6 +57,16 @@ function formatValue(key: string, value: unknown): string {
 
 function historyLine(entry: LicenseHistoryEntry, typeKey: string): string {
   if (entry.action === "created") return "Item created.";
+  if (entry.action === "document_added" || entry.action === "document_removed") {
+    const doc = entry.changes ? JSON.parse(entry.changes).document : null;
+    const name = entry.action === "document_added" ? doc?.to : doc?.from;
+    return `${entry.action === "document_added" ? "File added" : "File removed"}: ${name ?? "document"}`;
+  }
+  if (entry.action === "renewal") {
+    const stage = entry.changes ? JSON.parse(entry.changes).stage : null;
+    if (!stage?.from) return "Renewal started.";
+    return `Renewal moved to ${RENEWAL_STAGE_LABELS[stage.to] ?? stage.to}.`;
+  }
   const changes = entry.changes ? (JSON.parse(entry.changes) as Record<string, { from: unknown; to: unknown }>) : {};
   const parts = Object.entries(changes).map(
     ([key, { from, to }]) => `${fieldLabel(typeKey, key)} changed from ${formatValue(key, from)} to ${formatValue(key, to)}`
@@ -67,11 +80,15 @@ export default function LicenseDetailClient({
   initialLicense,
   initialHistory,
   categoryName,
+  initialDocuments,
+  initialRenewal,
   canDelete,
 }: {
   initialLicense: License;
   initialHistory: LicenseHistoryEntry[];
   categoryName: string | null;
+  initialDocuments: LicenseDocument[];
+  initialRenewal: RenewalState;
   canDelete: boolean;
 }) {
   const router = useRouter();
@@ -404,6 +421,15 @@ export default function LicenseDetailClient({
             )}
           </section>
         )}
+
+        <RenewalTracker
+          licenseId={license.id}
+          expiryDate={license.expiryDate}
+          dueDateLabel={typeDef.dueDateLabel}
+          initialState={initialRenewal}
+          onRenewed={refresh}
+        />
+        <DocumentsPanel licenseId={license.id} initialDocuments={initialDocuments} onChange={refresh} />
 
         <section className="border-t border-line-strong pt-6 mt-10" aria-labelledby="history-heading">
           <h2 id="history-heading" className="text-[15px] font-semibold text-ink mb-4">

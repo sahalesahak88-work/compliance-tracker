@@ -74,6 +74,32 @@ How reminders behave:
 - Running the endpoint more than once a day is safe; nothing is sent twice.
 - Days are counted in UAE time; set `REMINDER_TIME_ZONE` to change it.
 
+## License documents
+Each item's page has a **Documents** section: upload the license PDF, payment
+receipts or approval letters (PDF/JPG/PNG/WEBP, up to 10MB). A document you
+scan with "Upload to auto-fill" is saved to the new item automatically.
+Files are stored on disk under `UPLOAD_DIR` (default `./uploads`, gitignored),
+one folder per clinic. For a serverless host, swap `lib/storage.ts` for
+S3/Blob storage.
+
+## Renewal progress
+Start a renewal from an item's page (or by ticking its checklist on the
+dashboard) and move it through Preparing → Submitted → Paid → Approved →
+Renewed. Checklist ticks, application number, fee and notes are saved for
+the whole team; entering the new expiry date completes it and resets
+reminders. Every step is logged in the item's history.
+
+## Weekly digest email
+Every Monday each team member gets one email listing expired items, items
+due in the next 90 days and each renewal's stage (opt out under Settings →
+Notifications, which also has a preview link).
+- Set `RESEND_API_KEY`, `REMINDER_FROM_EMAIL`, `CRON_SECRET` and `APP_URL`
+  (used for links in the email) on the app.
+- `.github/workflows/weekly-digest.yml` calls `GET /api/cron/weekly-digest`
+  with `Authorization: Bearer $CRON_SECRET` at 08:00 GST on Mondays. Add repo
+  secrets `APP_URL` and `CRON_SECRET` to enable it.
+- Or run `npx tsx scripts/send-weekly-digest.ts` from any cron.
+
 ## Moving to production
 - Swap `better-sqlite3` for Postgres (e.g. Vercel Postgres or Supabase) once
   you need a hosted DB or multiple concurrent writers
@@ -89,7 +115,6 @@ How reminders behave:
 ## Next features to consider
 - Equipment maintenance logs
 - Insurance claim document generation
-- File uploads for the actual license/certificate PDFs
 - Multi-user accounts per clinic (admin + staff roles)
 
 ## Try it in the browser (GitHub Codespaces)

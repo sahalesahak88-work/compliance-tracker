@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { CATEGORY_TYPES } from "@/lib/categoryTypes";
+import NotificationsSection from "./NotificationsSection";
 import DirectionSection from "./DirectionSection";
 import type { Locale } from "@/lib/locale";
 
@@ -30,12 +31,14 @@ export default function SettingsClient({
   currentUser,
   enabledTypeKeys,
   initialTeamMembers,
+  weeklyDigest,
   initialLocale,
 }: {
   clinic: ClinicWithoutPassword;
   currentUser: UserWithoutPassword;
   enabledTypeKeys: string[];
   initialTeamMembers: UserWithoutPassword[];
+  weeklyDigest: boolean;
   initialLocale: Locale;
 }) {
   const router = useRouter();
@@ -66,6 +69,7 @@ export default function SettingsClient({
         <ProfileSection clinic={clinic} canManage={canManageClinic} />
         <TeamSection currentUser={currentUser} initialTeamMembers={initialTeamMembers} />
         <CategoryTypesSection enabledTypeKeys={enabledTypeKeys} canManage={canManageClinic} />
+        <NotificationsSection initialWeeklyDigest={weeklyDigest} />
         <PasswordSection />
         <DirectionSection initialLocale={initialLocale} />
       </main>

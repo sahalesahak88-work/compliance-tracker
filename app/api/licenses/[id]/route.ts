@@ -6,8 +6,10 @@ import {
   updateLicense,
   deleteLicense,
   getLicenseHistory,
+  getLicenseDocumentIds,
   LICENSE_OPTIONAL_FIELDS,
 } from "@/lib/models";
+import { removeFile } from "@/lib/storage";
 import { getCategoryType } from "@/lib/categoryTypes";
 
 export async function GET(
@@ -95,6 +97,10 @@ export async function DELETE(
     return NextResponse.json({ error: "License not found." }, { status: 404 });
   }
 
+  // Attached files are on disk, not in the DB, so clear them first;
+  // their rows go with the item via ON DELETE CASCADE.
+  const documentIds = getLicenseDocumentIds(id);
   deleteLicense(id);
+  await Promise.all(documentIds.map((docId) => removeFile(clinic.id, docId)));
   return NextResponse.json({ success: true });
 }

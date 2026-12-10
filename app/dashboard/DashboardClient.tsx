@@ -239,6 +239,7 @@ export default function DashboardClient({
 
       {checklistLicense && (
         <ChecklistModal
+          licenseId={checklistLicense.id}
           licenseName={checklistLicense.name}
           typeKey={checklistLicense.typeKey || "license_permit"}
           onClose={() => setChecklistLicense(null)}
