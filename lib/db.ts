@@ -231,6 +231,14 @@ try {
   // column already exists — nothing to do
 }
 
+// Migration: how many 30-day "still expired" follow-ups have been sent
+// after the expired notice (see lib/penalties.ts).
+try {
+  db.exec(`ALTER TABLE licenses ADD COLUMN overdueRemindersSent INTEGER NOT NULL DEFAULT 0`);
+} catch {
+  // column already exists — nothing to do
+}
+
 // Migration (Phase 1.7): extend `licenses` with type-specific nullable
 // columns so it can hold items from any category type, not just
 // License/Permit. Table stays named `licenses` for now (rename to

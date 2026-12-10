@@ -8,6 +8,7 @@ import {
   getEnabledCategoryTypeKeys,
   getCategoriesForClinic,
   getUserById,
+  getLatestFeesForClinic,
 } from "@/lib/models";
 import { canDeleteRecords } from "@/lib/permissions";
 import DashboardClient from "./DashboardClient";
@@ -50,6 +51,7 @@ export default async function DashboardPage() {
     <DashboardClient
       clinic={clinicWithoutPassword}
       initialLicenses={licenses}
+      latestFees={getLatestFeesForClinic(clinic.id)}
       enabledTypeKeys={enabledTypeKeys}
       initialCategories={categories}
       canDelete={canDelete}

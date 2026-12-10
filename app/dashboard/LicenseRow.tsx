@@ -3,6 +3,7 @@
 import Link from "next/link";
 import type { License } from "@/lib/models";
 import { getExpiryStatus, type Risk } from "@/lib/expiry";
+import { describeLateStatus, getLateStatus, localToday } from "@/lib/penalties";
 import { CATEGORY_TYPE_DOT, getTypeDef, buildDetailLine } from "@/lib/categoryTypes";
 import RowActionsMenu from "./RowActionsMenu";
 
@@ -15,6 +16,7 @@ const RISK_STYLES: Record<Risk, { bar: string; badgeBg: string; badgeText: strin
 interface Props {
   license: License;
   categoryName: string | undefined;
+  latestFee?: string | null;
   onRenew: () => void;
   onChecklist: () => void;
   onView: () => void;
@@ -25,6 +27,7 @@ interface Props {
 export default function LicenseRow({
   license,
   categoryName,
+  latestFee = null,
   onRenew,
   onChecklist,
   onView,
@@ -33,6 +36,7 @@ export default function LicenseRow({
 }: Props) {
   const status = getExpiryStatus(license.expiryDate);
   const risk = RISK_STYLES[status.risk];
+  const late = getLateStatus(license, localToday(), latestFee);
   const itemTypeKey = license.typeKey || "license_permit";
   const itemTypeDef = getTypeDef(itemTypeKey);
   const detailLine = buildDetailLine(itemTypeKey, license as unknown as Record<string, unknown>);
@@ -59,6 +63,9 @@ export default function LicenseRow({
             {itemTypeDef.dueDateLabel} {new Date(license.expiryDate).toLocaleDateString()}
             {license.notes ? ` · ${license.notes}` : ""}
           </p>
+          {late?.rule && (
+            <p className="text-[12.5px] text-critical font-medium mt-1 leading-snug">{describeLateStatus(late)}</p>
+          )}
           <span className="inline-flex items-center gap-1.5 mt-2 text-[11.5px] text-ink-faint">
             <span
               className="w-1.5 h-1.5 rounded-full"

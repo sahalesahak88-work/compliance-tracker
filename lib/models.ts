@@ -44,6 +44,7 @@ export interface License {
   reminded30: number;
   reminded7: number;
   remindedExpired: number;
+  overdueRemindersSent: number;
   // Phase 1.7 — category type + user-created category this item
   // belongs to, plus the nullable type-specific fields. `expiryDate`
   // above stays the single universal "due date" for every type (what
@@ -414,7 +415,7 @@ export function updateLicense(
   // typo) would leave the old reminder flags set and skip emails.
   const resetReminders =
     "expiryDate" in changes
-      ? ", reminded90 = 0, reminded60 = 0, reminded30 = 0, reminded7 = 0, remindedExpired = 0"
+      ? ", reminded90 = 0, reminded60 = 0, reminded30 = 0, reminded7 = 0, remindedExpired = 0, overdueRemindersSent = 0"
       : "";
   db.prepare(
     `UPDATE licenses SET ${setClause}, updatedAt = datetime('now')${resetReminders} WHERE id = ?`
@@ -439,7 +440,7 @@ export function renewLicense(
     `UPDATE licenses
      SET expiryDate = ?, updatedAt = datetime('now'),
          reminded90 = 0, reminded60 = 0, reminded30 = 0, reminded7 = 0,
-         remindedExpired = 0
+         remindedExpired = 0, overdueRemindersSent = 0
      WHERE id = ?`
   ).run(newExpiryDate, id);
 
@@ -692,6 +693,21 @@ export function getOpenRenewalsForClinic(clinicId: string): Record<string, Renew
   const list = JSON.parse(JSON.stringify(rows)) as Renewal[];
   const byLicense: Record<string, Renewal> = {};
   for (const r of list) byLicense[r.licenseId] = r;
+  return byLicense;
+}
+
+// Most recent fee entered on any renewal of each item at a clinic,
+// keyed by licenseId. Used to estimate late-renewal fines.
+export function getLatestFeesForClinic(clinicId: string): Record<string, string> {
+  const rows = db
+    .prepare(
+      `SELECT licenseId, feeAmount FROM renewals
+       WHERE clinicId = ? AND feeAmount IS NOT NULL AND trim(feeAmount) != ''
+       ORDER BY createdAt ASC`
+    )
+    .all(clinicId) as { licenseId: string; feeAmount: string }[];
+  const byLicense: Record<string, string> = {};
+  for (const r of rows) byLicense[r.licenseId] = r.feeAmount;
   return byLicense;
 }
 

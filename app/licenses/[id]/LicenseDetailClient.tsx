@@ -9,6 +9,7 @@ import DocumentsPanel from "./DocumentsPanel";
 import RenewalTracker, { type RenewalState } from "./RenewalTracker";
 import { RENEWAL_STAGE_LABELS } from "@/lib/renewalStages";
 import LicenseCapsule, { daysUntil, describeDays } from "@/components/LicenseCapsule";
+import { describeLateStatus, getLateStatus, localToday } from "@/lib/penalties";
 
 function formatDate(date: string): string {
   return new Date(date).toLocaleDateString("en-GB", {
@@ -105,6 +106,9 @@ export default function LicenseDetailClient({
   const typeKey = license.typeKey || "license_permit";
   const typeDef = getTypeDef(typeKey);
   const daysLeft = daysUntil(license.expiryDate);
+  const latestFee =
+    initialRenewal.open?.feeAmount || initialRenewal.past.find((r) => r.feeAmount)?.feeAmount || null;
+  const late = getLateStatus(license, localToday(), latestFee);
   const urgent = daysLeft <= 30;
 
   const [editName, setEditName] = useState(license.name);
@@ -260,6 +264,15 @@ export default function LicenseDetailClient({
           <p className={`text-[15px] mt-4 ${urgent ? "text-critical" : "text-ink-soft"}`} aria-hidden="true">
             {describeDays(daysLeft)}, {daysLeft < 0 ? "on" : "renew by"} {formatDate(license.expiryDate)}
           </p>
+          {late?.rule && (
+            <p className="text-[13.5px] mt-2 text-critical">
+              {describeLateStatus(late)}.{" "}
+              {late.estimatedFine === null && "Add the fee in the renewal tracker below to see an estimate. "}
+              <a href={late.rule.sourceUrl} target="_blank" rel="noreferrer" className="underline">
+                {late.rule.authority} rule
+              </a>
+            </p>
+          )}
         </header>
 
         {isRenewing && (

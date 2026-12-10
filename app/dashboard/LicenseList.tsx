@@ -9,6 +9,7 @@ interface Props {
   licenses: License[];
   visibleLicenses: License[];
   categories: Category[];
+  latestFees: Record<string, string>;
   editingId: string | null;
   renewingId: string | null;
   onStartEdit: (license: License) => void;
@@ -27,6 +28,7 @@ export default function LicenseList({
   licenses,
   visibleLicenses,
   categories,
+  latestFees,
   editingId,
   renewingId,
   onStartEdit,
@@ -80,6 +82,7 @@ export default function LicenseList({
             key={license.id}
             license={license}
             categoryName={categories.find((c) => c.id === license.categoryId)?.name}
+            latestFee={latestFees[license.id] ?? null}
             onRenew={() => onStartRenew(license)}
             onChecklist={() => onChecklist(license)}
             onView={() => onView(license)}

@@ -8,6 +8,11 @@
 // - Only the tier that matches today is sent. A license added with 50
 //   days left gets the 60-day email (saying "50 days"), not the 90 and
 //   60 emails on the same day. Skipped larger tiers are marked as done.
+// - After the expired notice, a "still expired" follow-up goes out every
+//   30 days until the license is renewed. For authorities with a known
+//   late rule (MOHAP, see lib/penalties.ts) the emails show the
+//   estimated fine and the cancellation date, and stop once the license
+//   is cancelled. Others get up to 12 monthly follow-ups.
 // - Emails go to everyone at the clinic: the signup email plus every
 //   team member.
 // - A tier is claimed in the DB before sending, so two overlapping
@@ -17,6 +22,7 @@
 import db from "./db";
 import { getUsersForClinic, type License } from "./models";
 import { escapeHtml, formatEmailDate, uniqueEmails } from "./email";
+import { formatAed, getLateStatus, type LateStatus } from "./penalties";
 
 export const REMINDER_TIERS = [90, 60, 30, 7] as const;
 export type ReminderTier = (typeof REMINDER_TIERS)[number] | "expired";
@@ -87,7 +93,8 @@ export function buildReminderEmail(
   tier: ReminderTier,
   daysLeft: number,
   to: string[],
-  appUrl = process.env.APP_URL
+  appUrl = process.env.APP_URL,
+  late: LateStatus | null = null
 ): ReminderEmail {
   const phrase = describeDaysLeft(daysLeft);
   const expired = tier === "expired";
@@ -105,6 +112,7 @@ export function buildReminderEmail(
 
   const body = expired
     ? `<p>Your <strong>${name}</strong>${number} expired on <strong>${date}</strong> (${escapeHtml(phrase)}).</p>
+       ${lateParagraph(late)}
        <p>Renew it as soon as possible, then record the new expiry date so your records stay compliant.</p>`
     : `<p>Your <strong>${name}</strong>${number} ${escapeHtml(phrase)}, on <strong>${date}</strong>.</p>
        <p>Please start the renewal process to avoid a compliance gap.</p>`;
@@ -126,18 +134,78 @@ export function buildReminderEmail(
   };
 }
 
+function lateParagraph(late: LateStatus | null): string {
+  if (!late?.rule) return "";
+  const r = late.rule;
+  const fine =
+    late.estimatedFine !== null
+      ? `The estimated late fine so far is <strong>${escapeHtml(formatAed(late.estimatedFine))}</strong> (${r.finePercentPer30Days}% of the fee for each 30 days late).`
+      : `${escapeHtml(r.authority)} charges a late fine of ${r.finePercentPer30Days}% of the fee for each 30 days late. Add the fee to the renewal in Compliance Tracker to see an estimate.`;
+  const cancel = late.cancellationDate
+    ? late.cancelled
+      ? ` Under ${escapeHtml(r.authority)} rules the license was cancelled automatically on <strong>${escapeHtml(formatEmailDate(late.cancellationDate))}</strong>.`
+      : ` If it is not renewed, ${escapeHtml(r.authority)} cancels it automatically on <strong>${escapeHtml(formatEmailDate(late.cancellationDate))}</strong>.`
+    : "";
+  return `<p>${fine}${cancel}</p>`;
+}
+
+// Monthly "still expired" follow-up, number `followUp` (1, 2, ...).
+export function buildOverdueEmail(
+  license: Pick<License, "id" | "name" | "number" | "expiryDate">,
+  clinicName: string,
+  late: LateStatus,
+  followUp: number,
+  to: string[],
+  appUrl = process.env.APP_URL
+): ReminderEmail {
+  const name = escapeHtml(license.name);
+  const number = license.number ? ` (#${escapeHtml(license.number)})` : "";
+  const date = escapeHtml(formatEmailDate(license.expiryDate));
+  const link = appUrl
+    ? `<p><a href="${escapeHtml(`${appUrl.replace(/\/$/, "")}/licenses/${encodeURIComponent(license.id)}`)}">Open it in Compliance Tracker</a></p>`
+    : "";
+
+  let subject = late.cancelled
+    ? `Cancelled: ${license.name} was not renewed within ${late.rule?.cancelAfterMonths} months`
+    : `Still expired: ${license.name} (${late.daysLate} days)`;
+  if (!late.cancelled && late.estimatedFine !== null) {
+    subject += `, est. fine ${formatAed(late.estimatedFine)}`;
+  }
+
+  const action = late.cancelled
+    ? `<p>You will likely need to apply for a new license. Contact ${escapeHtml(late.rule?.authority ?? "the authority")} to confirm the next steps.</p>`
+    : `<p>Renew it as soon as possible, then record the new expiry date so these reminders stop.</p>`;
+
+  const html = `
+    <p>Hi ${escapeHtml(clinicName)} team,</p>
+    <p>Your <strong>${name}</strong>${number} expired on <strong>${date}</strong> and is still not renewed (${late.daysLate} days late).</p>
+    ${lateParagraph(late)}
+    ${action}
+    ${link}
+    <p>— Your Compliance Tracker</p>
+  `;
+
+  return {
+    to,
+    subject,
+    html,
+    idempotencyKey: `reminder-${license.id}-${license.expiryDate.slice(0, 10)}-overdue-${followUp}`,
+  };
+}
+
 // Sends one email; resolves on success and throws on failure.
 export type SendEmail = (email: ReminderEmail) => Promise<void>;
 
 export interface ReminderRunResult {
   today: string;
-  sent: { licenseId: string; tier: ReminderTier; recipients: number }[];
-  failed: { licenseId: string; tier: ReminderTier; error: string }[];
+  sent: { licenseId: string; tier: ReminderTier | `overdue-${number}`; recipients: number }[];
+  failed: { licenseId: string; tier: ReminderTier | `overdue-${number}`; error: string }[];
   skippedNoRecipients: number;
 }
 
 type LicenseRow = License & {
   remindedExpired: number;
+  feeAmount: string | null;
   clinicEmail: string;
   clinicName: string;
 };
@@ -167,31 +235,61 @@ function releaseTier(row: LicenseRow, tier: ReminderTier): void {
   );
 }
 
+// Same claim/release pattern for the numbered monthly follow-ups.
+function claimFollowUp(id: string, followUp: number): boolean {
+  const result = db
+    .prepare(`UPDATE licenses SET overdueRemindersSent = ? WHERE id = ? AND overdueRemindersSent < ?`)
+    .run(followUp, id, followUp);
+  return Number(result.changes) > 0;
+}
+
+function releaseFollowUp(row: LicenseRow, followUp: number): void {
+  db.prepare(`UPDATE licenses SET overdueRemindersSent = ? WHERE id = ? AND overdueRemindersSent = ?`).run(
+    Number(row.overdueRemindersSent ?? 0),
+    row.id,
+    followUp
+  );
+}
+
 export async function runReminders(
   send: SendEmail,
   today: string = todayInTimeZone()
 ): Promise<ReminderRunResult> {
   const result: ReminderRunResult = { today, sent: [], failed: [], skippedNoRecipients: 0 };
 
-  // Anything within 90 days or already expired whose current tier is
-  // still unsent. The tier check happens in JS below.
+  // Anything within 90 days, or expired in roughly the last year (for
+  // the monthly follow-ups). Which email is due happens in JS below.
   const rows = db
     .prepare(
-      `SELECT licenses.*, clinics.email AS clinicEmail, clinics.name AS clinicName
+      `SELECT licenses.*, clinics.email AS clinicEmail, clinics.name AS clinicName,
+         (SELECT feeAmount FROM renewals
+          WHERE renewals.licenseId = licenses.id
+            AND feeAmount IS NOT NULL AND trim(feeAmount) != ''
+          ORDER BY renewals.createdAt DESC LIMIT 1) AS feeAmount
        FROM licenses
        JOIN clinics ON clinics.id = licenses.clinicId
        WHERE date(licenses.expiryDate) <= date(?, '+90 days')
-         AND remindedExpired = 0
+         AND (remindedExpired = 0 OR date(licenses.expiryDate) >= date(?, '-400 days'))
        ORDER BY licenses.expiryDate ASC`
     )
-    .all(today) as unknown as LicenseRow[];
+    .all(today, today) as unknown as LicenseRow[];
 
   const recipientsByClinic = new Map<string, string[]>();
 
   for (const row of rows) {
     const daysLeft = daysUntil(row.expiryDate, today);
     const tier = tierForDaysLeft(daysLeft);
-    if (!tier || flagValue(row, tier)) continue;
+    if (!tier) continue;
+    const late = getLateStatus(row, today, row.feeAmount);
+
+    // Expired notice already sent: maybe a monthly follow-up is due.
+    let followUp = 0;
+    if (flagValue(row, tier)) {
+      if (tier !== "expired" || !late) continue;
+      const sentSoFar = Number(row.overdueRemindersSent ?? 0);
+      if (late.followUpsDue <= sentSoFar) continue;
+      followUp = late.followUpsDue;
+    }
 
     let to = recipientsByClinic.get(row.clinicId);
     if (!to) {
@@ -203,13 +301,41 @@ export async function runReminders(
       continue;
     }
 
+    if (followUp > 0) {
+      const label = `overdue-${followUp}` as const;
+      if (!claimFollowUp(row.id, followUp)) continue;
+      try {
+        await send(buildOverdueEmail(row, row.clinicName, late!, followUp, to));
+        result.sent.push({ licenseId: row.id, tier: label, recipients: to.length });
+      } catch (err) {
+        releaseFollowUp(row, followUp);
+        result.failed.push({
+          licenseId: row.id,
+          tier: label,
+          error: err instanceof Error ? err.message : String(err),
+        });
+      }
+      continue;
+    }
+
     if (!claimTier(row.id, tier)) continue;
+    // A license that was already long expired when first seen gets just
+    // the expired notice today, not every missed follow-up as well.
+    if (tier === "expired" && late) {
+      db.prepare(`UPDATE licenses SET overdueRemindersSent = ? WHERE id = ?`).run(late.followUpsDue, row.id);
+    }
 
     try {
-      await send(buildReminderEmail(row, row.clinicName, tier, daysLeft, to));
+      await send(buildReminderEmail(row, row.clinicName, tier, daysLeft, to, undefined, late));
       result.sent.push({ licenseId: row.id, tier, recipients: to.length });
     } catch (err) {
       releaseTier(row, tier);
+      if (tier === "expired") {
+        db.prepare(`UPDATE licenses SET overdueRemindersSent = ? WHERE id = ?`).run(
+          Number(row.overdueRemindersSent ?? 0),
+          row.id
+        );
+      }
       result.failed.push({
         licenseId: row.id,
         tier,
