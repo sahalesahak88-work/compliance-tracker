@@ -154,7 +154,7 @@ export function useAddItemForm({
       categoryId,
     };
     for (const f of activeTypeDef.fields) {
-      body[f.key] = fieldValues[f.key] || "";
+      body[f.key] = fieldValues[f.key] || (f.required && f.type === "select" ? f.options?.[0] ?? "" : "");
     }
 
     const res = await fetch("/api/licenses", {
@@ -357,10 +357,12 @@ export default function AddItemForm({ form, availableTypeDefs }: Props) {
             {f.type === "select" ? (
               <select
                 required={f.required}
-                value={form.fieldValues[f.key] || f.options?.[0] || ""}
+                aria-label={f.label}
+                value={form.fieldValues[f.key] || (f.required ? f.options?.[0] : "") || ""}
                 onChange={(e) => form.setField(f.key, e.target.value)}
                 className={INPUT_CLASS}
               >
+                {!f.required && <option value="">—</option>}
                 {f.options?.map((o) => (
                   <option key={o} value={o}>
                     {o}

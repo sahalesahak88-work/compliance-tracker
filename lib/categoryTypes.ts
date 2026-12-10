@@ -33,6 +33,7 @@
 // ("use client" files) alike — that's the whole point.
 
 import { AUTHORITY_VALUES } from "./authorities";
+import { PROFESSIONS } from "./cpd";
 
 export type FieldType = "text" | "date" | "select";
 
@@ -84,6 +85,9 @@ export const CATEGORY_TYPES: CategoryType[] = [
     fields: [
       { key: "staffName", label: "Staff member name", type: "text", required: true },
       { key: "credentialType", label: "Credential type", type: "text", placeholder: "e.g. Nursing license" },
+      { key: "authority", label: "Licensing authority", type: "select", options: AUTHORITY_VALUES },
+      { key: "profession", label: "Profession (for CPD)", type: "select", options: [...PROFESSIONS] },
+      { key: "cpdRequiredPoints", label: "CPD points needed per year", type: "text", placeholder: "auto for DHA" },
       { key: "issuedDate", label: "Issued date", type: "date" },
     ],
     defaultEnabled: false,

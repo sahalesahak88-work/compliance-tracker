@@ -3,9 +3,10 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import type { License, LicenseHistoryEntry, LicenseDocument } from "@/lib/models";
+import type { CpdEntry, License, LicenseHistoryEntry, LicenseDocument } from "@/lib/models";
 import { getTypeDef, CATEGORY_TYPE_DOT } from "@/lib/categoryTypes";
 import DocumentsPanel from "./DocumentsPanel";
+import CpdPanel from "./CpdPanel";
 import RenewalTracker, { type RenewalState } from "./RenewalTracker";
 import { RENEWAL_STAGE_LABELS } from "@/lib/renewalStages";
 import LicenseCapsule, { daysUntil, describeDays } from "@/components/LicenseCapsule";
@@ -63,6 +64,11 @@ function historyLine(entry: LicenseHistoryEntry, typeKey: string): string {
     const name = entry.action === "document_added" ? doc?.to : doc?.from;
     return `${entry.action === "document_added" ? "File added" : "File removed"}: ${name ?? "document"}`;
   }
+  if (entry.action === "cpd_added" || entry.action === "cpd_removed") {
+    const cpd = entry.changes ? JSON.parse(entry.changes).cpd : null;
+    const what = entry.action === "cpd_added" ? cpd?.to : cpd?.from;
+    return `${entry.action === "cpd_added" ? "CPD logged" : "CPD removed"}: ${what ?? "activity"}`;
+  }
   if (entry.action === "renewal") {
     const stage = entry.changes ? JSON.parse(entry.changes).stage : null;
     if (!stage?.from) return "Renewal started.";
@@ -82,6 +88,7 @@ export default function LicenseDetailClient({
   initialHistory,
   categoryName,
   initialDocuments,
+  initialCpdEntries,
   initialRenewal,
   canDelete,
 }: {
@@ -89,6 +96,7 @@ export default function LicenseDetailClient({
   initialHistory: LicenseHistoryEntry[];
   categoryName: string | null;
   initialDocuments: LicenseDocument[];
+  initialCpdEntries: CpdEntry[];
   initialRenewal: RenewalState;
   canDelete: boolean;
 }) {
@@ -361,10 +369,11 @@ export default function LicenseDetailClient({
                     <select
                       id={`edit-${f.key}`}
                       required={f.required}
-                      value={editFieldValues[f.key] || f.options?.[0] || ""}
+                      value={editFieldValues[f.key] || (f.required ? f.options?.[0] : "") || ""}
                       onChange={(e) => setEditFieldValues((prev) => ({ ...prev, [f.key]: e.target.value }))}
                       className={inputClass}
                     >
+                      {!f.required && <option value="">—</option>}
                       {f.options?.map((o) => (
                         <option key={o} value={o}>
                           {o}
@@ -442,6 +451,9 @@ export default function LicenseDetailClient({
           initialState={initialRenewal}
           onRenewed={refresh}
         />
+        {typeKey === "staff_credential" && (
+          <CpdPanel license={license} initialEntries={initialCpdEntries} onChange={refresh} />
+        )}
         <DocumentsPanel licenseId={license.id} initialDocuments={initialDocuments} onChange={refresh} />
 
         <section className="border-t border-line-strong pt-6 mt-10" aria-labelledby="history-heading">

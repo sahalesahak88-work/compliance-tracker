@@ -150,6 +150,26 @@ db.exec(`
   );
   CREATE INDEX IF NOT EXISTS idx_license_documents_license ON license_documents(licenseId);
 
+  -- CPD / CME activities logged against a staff credential (see
+  -- lib/cpd.ts). inSpecialty = 1 when the activity is in the
+  -- professional's specialty (DHA wants at least 70% of points there).
+  CREATE TABLE IF NOT EXISTS cpd_entries (
+    id TEXT PRIMARY KEY,
+    licenseId TEXT NOT NULL,
+    clinicId TEXT NOT NULL,
+    activityDate TEXT NOT NULL,
+    title TEXT NOT NULL,
+    provider TEXT,
+    points REAL NOT NULL,
+    inSpecialty INTEGER NOT NULL DEFAULT 1,
+    createdBy TEXT,
+    createdByName TEXT,
+    createdAt TEXT NOT NULL DEFAULT (datetime('now')),
+    FOREIGN KEY (licenseId) REFERENCES licenses(id) ON DELETE CASCADE,
+    FOREIGN KEY (clinicId) REFERENCES clinics(id) ON DELETE CASCADE
+  );
+  CREATE INDEX IF NOT EXISTS idx_cpd_entries_license ON cpd_entries(licenseId);
+
   -- Renewal progress for an item. At most one open renewal per item
   -- (stage not 'completed'/'cancelled'); finished ones are kept as a
   -- record of past cycles. 'checklist' is a JSON array of the indexes
@@ -258,6 +278,11 @@ const phase17Columns: [string, string][] = [
   ["categoryId", `TEXT`],
   ["staffName", `TEXT`],
   ["credentialType", `TEXT`],
+  // Staff credential CPD tracking (lib/cpd.ts). cpdRequiredPoints is
+  // the clinic's own points-per-year target, overriding the authority rule.
+  ["profession", `TEXT`],
+  ["cpdRequiredPoints", `TEXT`],
+  ["cpdCycleStart", `TEXT`],
   ["equipmentName", `TEXT`],
   ["serialNumber", `TEXT`],
   ["lastCalibratedDate", `TEXT`],
