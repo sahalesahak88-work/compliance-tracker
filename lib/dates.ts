@@ -1,0 +1,69 @@
+// One display format for every date in the app, emails and exports:
+// dd MMM yyyy, e.g. "09 Jun 2027". Storage stays ISO.
+//
+// - Calendar dates ("2027-06-09") are shown as-is, with no time zone
+//   shift, so an expiry date never moves a day in the browser.
+// - Timestamps (SQLite "2026-12-10 18:30:00" in UTC, ISO strings with a
+//   time, Date objects) are shown as the day in UAE time (Asia/Dubai).
+//
+// Month names come from a fixed list rather than Intl, because some
+// ICU versions print "Sept" for en-GB.
+
+export const DISPLAY_TIME_ZONE = "Asia/Dubai";
+
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const MONTHS_LONG = [
+  "January", "February", "March", "April", "May", "June",
+  "July", "August", "September", "October", "November", "December",
+];
+
+const DATE_ONLY = /^(\d{4})-(\d{2})-(\d{2})$/;
+
+function compose(y: number, m: number, d: number): string {
+  return `${String(d).padStart(2, "0")} ${MONTHS[m - 1]} ${y}`;
+}
+
+// Calendar day (y, m, d) of an instant in the given time zone.
+export function dayPartsInZone(date: Date, timeZone = DISPLAY_TIME_ZONE): [number, number, number] {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(date);
+  const get = (t: string) => Number(parts.find((p) => p.type === t)?.value);
+  return [get("year"), get("month"), get("day")];
+}
+
+function toInstant(value: string): Date {
+  // SQLite CURRENT_TIMESTAMP: "YYYY-MM-DD HH:MM:SS", UTC with no marker.
+  const sqlite = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}(:\d{2})?$/.test(value);
+  if (sqlite) return new Date(value.replace(" ", "T") + "Z");
+  return new Date(value);
+}
+
+export function formatDate(value: string | Date | null | undefined): string {
+  if (value === null || value === undefined || value === "") return "";
+  if (typeof value === "string") {
+    const m = DATE_ONLY.exec(value.trim());
+    if (m) return compose(Number(m[1]), Number(m[2]), Number(m[3]));
+  }
+  const instant = typeof value === "string" ? toInstant(value.trim()) : value;
+  if (Number.isNaN(instant.getTime())) return typeof value === "string" ? value : "";
+  return compose(...dayPartsInZone(instant));
+}
+
+// Today's date, dd MMM yyyy, in UAE time.
+export function formatToday(now = new Date()): string {
+  return formatDate(now);
+}
+
+// "December 2026" for calendar headings.
+export function formatMonthYear(year: number, monthIndex: number): string {
+  return `${MONTHS_LONG[monthIndex]} ${year}`;
+}
+
+// Parse "YYYY-MM-DD..." into calendar parts without time zone shifts.
+export function isoDateParts(isoDate: string): [number, number, number] {
+  return [Number(isoDate.slice(0, 4)), Number(isoDate.slice(5, 7)), Number(isoDate.slice(8, 10))];
+}

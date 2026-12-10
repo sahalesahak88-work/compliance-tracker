@@ -1,3 +1,4 @@
+import { formatDate } from "./dates";
 // Small helpers shared by every email the app sends (reminders,
 // digests, password resets). Kept free of node:sqlite and Resend
 // imports so it's safe to import from anywhere, including tests.
@@ -14,17 +15,11 @@ export function escapeHtml(value: unknown): string {
     .replace(/'/g, "&#39;");
 }
 
-// "2026-12-10" -> "10 Dec 2026". Fixed locale and UTC so the output
+// "2026-12-10" -> "10 Dec 2026" (shared dd MMM yyyy format). Fixed locale and UTC so the output
 // doesn't depend on the server's locale or time zone (expiry dates
 // are stored as plain calendar dates, not instants).
 export function formatEmailDate(isoDate: string): string {
-  const [y, m, d] = isoDate.slice(0, 10).split("-").map(Number);
-  return new Date(Date.UTC(y, m - 1, d)).toLocaleDateString("en-GB", {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-    timeZone: "UTC",
-  });
+  return formatDate(isoDate.slice(0, 10));
 }
 
 // Everyone at a clinic who should hear about its licenses: the

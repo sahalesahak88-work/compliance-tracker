@@ -4,15 +4,8 @@ import { useState } from "react";
 import type { CpdEntry, License } from "@/lib/models";
 import { CPD_STATE_LABELS, describeCpdStatus, getCpdStatus } from "@/lib/cpd";
 import { localToday } from "@/lib/penalties";
+import { formatDate } from "@/lib/dates";
 
-function formatDate(date: string): string {
-  return new Date(date.slice(0, 10) + "T00:00:00Z").toLocaleDateString("en-GB", {
-    day: "2-digit",
-    month: "short",
-    year: "numeric",
-    timeZone: "UTC",
-  });
-}
 
 const STATE_CLASS: Record<string, string> = {
   complete: "text-good bg-good-soft",

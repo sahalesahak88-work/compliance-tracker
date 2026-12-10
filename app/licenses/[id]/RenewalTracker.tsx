@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { Renewal } from "@/lib/models";
 import type { ChecklistItem } from "@/lib/renewalChecklists";
+import { formatDate } from "@/lib/dates";
 
 export interface RenewalState {
   open: Renewal | null;
@@ -26,7 +27,7 @@ const NEXT_ACTION: Record<string, { stage: string; label: string } | undefined> 
 
 function shortDate(value: string | null): string {
   if (!value) return "";
-  return new Date(value.replace(" ", "T") + "Z").toLocaleDateString();
+  return formatDate(value);
 }
 
 const inputClass =

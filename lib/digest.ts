@@ -18,6 +18,7 @@ import {
 } from "./models";
 import { getTypeDef } from "./categoryTypes";
 import { RENEWAL_STAGE_LABELS } from "./renewalStages";
+import { formatDate } from "./dates";
 
 export const DIGEST_WINDOW_DAYS = 90;
 
@@ -85,10 +86,6 @@ function escapeHtml(value: string): string {
   return value.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 }
 
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-function formatDate(dateStr: string): string {
-  return `${+dateStr.slice(8, 10)} ${MONTHS[+dateStr.slice(5, 7) - 1]} ${dateStr.slice(0, 4)}`;
-}
 
 function whenText(daysLeft: number): string {
   if (daysLeft < 0) return `${-daysLeft} day${daysLeft === -1 ? "" : "s"} ago`;
