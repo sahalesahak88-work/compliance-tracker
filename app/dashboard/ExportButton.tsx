@@ -6,6 +6,7 @@ import autoTable from "jspdf-autotable";
 import { getTypeDef, buildDetailLine } from "@/lib/categoryTypes";
 import type { License } from "@/lib/models";
 import { formatDate, formatToday } from "@/lib/dates";
+import { csvEscape } from "@/lib/csvExport";
 
 function daysUntil(dateStr: string) {
   const d = new Date(dateStr);
@@ -20,13 +21,6 @@ function statusLabel(days: number) {
   if (days <= 30) return "CRITICAL";
   if (days <= 60) return "UPCOMING";
   return "HEALTHY";
-}
-
-function csvEscape(val: string) {
-  if (val.includes(",") || val.includes('"') || val.includes("\n")) {
-    return `"${val.replace(/"/g, '""')}"`;
-  }
-  return val;
 }
 
 // Every entity type has a different "due date" concept (expiry,
