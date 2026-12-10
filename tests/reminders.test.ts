@@ -28,7 +28,7 @@ function dateInDays(days: number, from = TODAY): string {
   return new Date(Date.UTC(y, m - 1, d + days)).toISOString().slice(0, 10);
 }
 
-function addLicense(name: string, daysFromToday: number, extra: { number?: string } = {}) {
+function addLicense(name: string, daysFromToday: number, extra: { number?: string; authority?: string } = {}) {
   return models.createLicense({ clinicId, name, expiryDate: dateInDays(daysFromToday), ...extra });
 }
 
@@ -139,5 +139,59 @@ describe("runReminders", () => {
       "Urgent: Edited expires in 6 days",
       "Urgent: Renewed expires in 25 days",
     ]);
+  });
+
+  it("keeps following up every 30 days while a license stays expired", async () => {
+    const lic = addLicense("Trade license", -1, { authority: "DET" });
+    expect((await run()).subjects).toEqual(["Expired: Trade license expired yesterday"]);
+    expect((await run(dateInDays(10))).subjects).toEqual([]);
+    expect((await run(dateInDays(29))).subjects).toEqual(["Still expired: Trade license (30 days)"]);
+    expect((await run(dateInDays(30))).subjects).toEqual([]);
+    expect((await run(dateInDays(59))).subjects).toEqual(["Still expired: Trade license (60 days)"]);
+
+    models.renewLicense(lic.id, dateInDays(400));
+    expect((await run(dateInDays(89))).subjects).toEqual([]);
+  });
+
+  it("does not send missed follow-ups for a license added long after expiry", async () => {
+    addLicense("Forgotten", -75);
+    expect((await run()).subjects).toEqual(["Expired: Forgotten expired 75 days ago"]);
+    expect((await run(dateInDays(10))).subjects).toEqual([]);
+    expect((await run(dateInDays(15))).subjects).toEqual(["Still expired: Forgotten (90 days)"]);
+  });
+
+  it("shows the MOHAP fine and cancellation date, and stops after cancellation", async () => {
+    // Expired 1 Dec 2026, so MOHAP cancels it on 1 Jun 2027.
+    const lic = addLicense("Facility license", -9, { authority: "MOHAP" });
+    const r = models.startRenewal(lic);
+    models.updateRenewal(r, { feeAmount: "AED 10,000" });
+
+    const first = await run();
+    expect(first.subjects).toEqual(["Expired: Facility license expired 9 days ago"]);
+    expect(first.sent[0].html).toContain("AED 2,500");
+    expect(first.sent[0].html).toContain("1 Jun 2027");
+
+    // 30 days late: still one period. 31 days late would be two.
+    const second = await run(dateInDays(21));
+    expect(second.subjects).toEqual(["Still expired: Facility license (30 days), est. fine AED 2,500"]);
+
+    // Last monthly follow-up before cancellation, then the cancellation notice.
+    expect((await run("2027-05-30")).subjects).toEqual([
+      "Still expired: Facility license (180 days), est. fine AED 15,000",
+    ]);
+
+    // 1 Jun 2027 is the cancellation day: fine capped at 6 x 25%.
+    const cancelled = await run("2027-06-01");
+    expect(cancelled.subjects).toEqual(["Cancelled: Facility license was not renewed within 6 months"]);
+    expect(cancelled.sent[0].html).toContain("AED 15,000");
+    expect((await run("2027-07-15")).subjects).toEqual([]);
+  });
+
+  it("retries a failed follow-up on the next run", async () => {
+    addLicense("Flaky", -1);
+    await run();
+    const failed = await run(dateInDays(29), () => true);
+    expect(failed.result.failed).toHaveLength(1);
+    expect((await run(dateInDays(30))).subjects).toEqual(["Still expired: Flaky (31 days)"]);
   });
 });

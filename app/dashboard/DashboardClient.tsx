@@ -21,6 +21,8 @@ import { filterAndSortLicenses, type CategoryFilter, type SortOption } from "./l
 interface Props {
   clinic: Omit<Clinic, "password">;
   initialLicenses: License[];
+  // Latest renewal fee per license id, for late-fine estimates.
+  latestFees: Record<string, string>;
   enabledTypeKeys: string[];
   initialCategories: Category[];
   canDelete: boolean;
@@ -30,6 +32,7 @@ interface Props {
 export default function DashboardClient({
   clinic,
   initialLicenses,
+  latestFees,
   enabledTypeKeys,
   initialCategories,
   canDelete,
@@ -228,6 +231,7 @@ export default function DashboardClient({
             licenses={licenses}
             visibleLicenses={visibleLicenses}
             categories={categories}
+            latestFees={latestFees}
             editingId={editingId}
             renewingId={renewingId}
             onStartEdit={(license) => setEditingId(license.id)}
