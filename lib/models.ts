@@ -58,6 +58,7 @@ export interface License {
   credentialType: string | null;
   profession: string | null;
   cpdRequiredPoints: string | null;
+  cpdCycleStart: string | null;
   equipmentName: string | null;
   serialNumber: string | null;
   lastCalibratedDate: string | null;
@@ -448,9 +449,10 @@ export function renewLicense(
     `UPDATE licenses
      SET expiryDate = ?, updatedAt = datetime('now'),
          reminded90 = 0, reminded60 = 0, reminded30 = 0, reminded7 = 0,
-         remindedExpired = 0, overdueRemindersSent = 0
+         remindedExpired = 0, overdueRemindersSent = 0,
+         cpdCycleStart = CASE WHEN typeKey = 'staff_credential' THEN ? ELSE cpdCycleStart END
      WHERE id = ?`
-  ).run(newExpiryDate, id);
+  ).run(newExpiryDate, before?.expiryDate?.slice(0, 10) ?? null, id);
 
   recordLicenseHistory(
     id,

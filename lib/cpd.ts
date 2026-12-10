@@ -58,6 +58,9 @@ export interface CpdCredential {
   profession?: string | null;
   cpdRequiredPoints?: string | null;
   issuedDate?: string | null;
+  // Set when the credential is renewed: the new CPD cycle starts here
+  // (the old expiry date), so last cycle's points don't count again.
+  cpdCycleStart?: string | null;
   expiryDate: string;
 }
 
@@ -123,17 +126,20 @@ export function annualTargetFor(cred: CpdCredential): { points: number | null; s
 }
 
 // Entries count when dated inside the current cycle (cycle start up to
-// the expiry date, inclusive).
+// the expiry date, inclusive) and not after today.
 export function getCpdStatus(cred: CpdCredential, entries: CpdEntryLike[], today: string): CpdStatus {
-  const cycleYears = cycleYearsFor(cred.issuedDate, cred.expiryDate);
+  // The later of the issued date and the last renewal's cycle start.
+  const starts = [cred.cpdCycleStart, cred.issuedDate].filter((d): d is string => Boolean(d)).map((d) => d.slice(0, 10));
+  const startDate = starts.sort().at(-1) ?? null;
+  const cycleYears = cycleYearsFor(startDate, cred.expiryDate);
   const cycleEnd = cred.expiryDate.slice(0, 10);
-  const cycleStart = cred.issuedDate
-    ? cred.issuedDate.slice(0, 10)
-    : minusYears(cycleEnd, 1);
+  const cycleStart = startDate ? startDate.slice(0, 10) : minusYears(cycleEnd, 1);
 
+  // Future-dated activities are kept but don't count until they happen.
+  const lastCounted = Math.min(toUtcDay(cycleEnd), toUtcDay(today));
   const inCycle = entries.filter((e) => {
     const d = toUtcDay(e.activityDate);
-    return d >= toUtcDay(cycleStart) && d <= toUtcDay(cycleEnd);
+    return d >= toUtcDay(cycleStart) && d <= lastCounted;
   });
   const earned = round1(inCycle.reduce((sum, e) => sum + (Number(e.points) || 0), 0));
   const specialtyEarned = round1(
@@ -155,7 +161,7 @@ export function getCpdStatus(cred: CpdCredential, entries: CpdEntryLike[], today
   const remaining = round1(Math.max(0, target - earned));
 
   const specialtyShortfall =
-    cred.authority === "DHA" && source === "authority"
+    cred.authority === "DHA"
       ? round1(Math.max(0, target * DHA_SPECIALTY_SHARE - specialtyEarned))
       : null;
 

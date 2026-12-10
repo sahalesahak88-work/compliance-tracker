@@ -106,13 +106,14 @@ export default function EditItemRow({ license, categories, onSaved, onCancel }: 
             <select
               key={f.key}
               required={f.required}
+              aria-label={f.label}
               value={editFieldValues[f.key] || (f.required ? f.options?.[0] : "") || ""}
               onChange={(e) =>
                 setEditFieldValues((prev) => ({ ...prev, [f.key]: e.target.value }))
               }
               className={INPUT_CLASS}
             >
-              {!f.required && <option value="">—</option>}
+              {!f.required && <option value="">{f.label}: —</option>}
               {f.options?.map((o) => (
                 <option key={o} value={o}>
                   {o}

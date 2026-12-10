@@ -357,6 +357,7 @@ export default function AddItemForm({ form, availableTypeDefs }: Props) {
             {f.type === "select" ? (
               <select
                 required={f.required}
+                aria-label={f.label}
                 value={form.fieldValues[f.key] || (f.required ? f.options?.[0] : "") || ""}
                 onChange={(e) => form.setField(f.key, e.target.value)}
                 className={INPUT_CLASS}

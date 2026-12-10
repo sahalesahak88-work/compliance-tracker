@@ -47,10 +47,16 @@ export default function CpdPanel({
   const status = getCpdStatus(license, entries, localToday());
   const pct = status.target ? Math.min(100, Math.round((status.earned / status.target) * 100)) : 0;
 
+  // Refresh the list and the history; a failure here leaves the
+  // optimistic list in place rather than reporting the save as failed.
   async function reload() {
-    const res = await fetch(`/api/licenses/${license.id}/cpd`);
-    if (res.ok) setEntries(await res.json());
-    onChange?.();
+    try {
+      const res = await fetch(`/api/licenses/${license.id}/cpd`);
+      if (res.ok) setEntries(await res.json());
+      onChange?.();
+    } catch {
+      // keep the local list
+    }
   }
 
   async function handleAdd(e: React.FormEvent) {
@@ -68,10 +74,12 @@ export default function CpdPanel({
         setError(data.error || "Could not save the activity.");
         return;
       }
+      const saved = (await res.json()) as CpdEntry;
+      setEntries((prev) => [saved, ...prev].sort((a, b) => b.activityDate.localeCompare(a.activityDate)));
       setTitle("");
       setProvider("");
       setPoints("");
-      await reload();
+      void reload();
     } catch {
       setError("Could not save. Check your connection and try again.");
     } finally {
@@ -81,12 +89,19 @@ export default function CpdPanel({
 
   async function handleDelete(entryId: string) {
     setPendingDelete(null);
-    const res = await fetch(`/api/licenses/${license.id}/cpd/${entryId}`, { method: "DELETE" });
-    if (!res.ok) {
-      setError("Could not remove the activity.");
+    setError("");
+    try {
+      const res = await fetch(`/api/licenses/${license.id}/cpd/${entryId}`, { method: "DELETE" });
+      if (!res.ok) {
+        setError("Could not remove the activity.");
+        return;
+      }
+    } catch {
+      setError("Could not remove the activity. Check your connection and try again.");
       return;
     }
-    await reload();
+    setEntries((prev) => prev.filter((e) => e.id !== entryId));
+    void reload();
   }
 
   return (

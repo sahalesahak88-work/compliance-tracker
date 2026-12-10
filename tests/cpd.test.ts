@@ -110,3 +110,27 @@ describe("staff checklist", () => {
     expect(item?.note).toContain("40 points a year");
   });
 });
+
+describe("review fixes", () => {
+  it("doesn't count future-dated activities yet", () => {
+    const s = getCpdStatus(nurse, [{ activityDate: "2026-12-01", points: 20, inSpecialty: 1 }], "2026-06-01");
+    expect(s.earned).toBe(0);
+  });
+
+  it("keeps the DHA 70% specialty rule when the clinic sets its own target", () => {
+    const s = getCpdStatus(
+      { ...nurse, cpdRequiredPoints: "20" },
+      [{ activityDate: "2026-05-01", points: 20, inSpecialty: 0 }],
+      "2026-06-01"
+    );
+    expect(s.state).not.toBe("complete");
+  });
+
+  it("starts a new cycle after renewal so old points don't count again", () => {
+    const renewed = { ...nurse, cpdCycleStart: "2027-01-01", expiryDate: "2028-01-01" };
+    const s = getCpdStatus(renewed, [{ activityDate: "2026-05-01", points: 20, inSpecialty: 1 }], "2027-02-01");
+    expect(s.cycleStart).toBe("2027-01-01");
+    expect(s.cycleYears).toBe(1);
+    expect(s.earned).toBe(0);
+  });
+});

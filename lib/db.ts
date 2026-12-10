@@ -282,6 +282,7 @@ const phase17Columns: [string, string][] = [
   // the clinic's own points-per-year target, overriding the authority rule.
   ["profession", `TEXT`],
   ["cpdRequiredPoints", `TEXT`],
+  ["cpdCycleStart", `TEXT`],
   ["equipmentName", `TEXT`],
   ["serialNumber", `TEXT`],
   ["lastCalibratedDate", `TEXT`],
