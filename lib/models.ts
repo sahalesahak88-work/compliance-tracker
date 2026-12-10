@@ -41,6 +41,7 @@ export interface License {
   reminded60: number;
   reminded30: number;
   reminded7: number;
+  remindedExpired: number;
   // Phase 1.7 — category type + user-created category this item
   // belongs to, plus the nullable type-specific fields. `expiryDate`
   // above stays the single universal "due date" for every type (what
@@ -402,8 +403,15 @@ export function updateLicense(
 
   const setClause = fields.map((f) => `${f} = ?`).join(", ");
   const values = fields.map((f) => (data as Record<string, unknown>)[f]);
+  // A new expiry date starts a fresh reminder countdown, same as
+  // renewLicense below. Otherwise moving a date out (e.g. fixing a
+  // typo) would leave the old reminder flags set and skip emails.
+  const resetReminders =
+    "expiryDate" in changes
+      ? ", reminded90 = 0, reminded60 = 0, reminded30 = 0, reminded7 = 0, remindedExpired = 0"
+      : "";
   db.prepare(
-    `UPDATE licenses SET ${setClause}, updatedAt = datetime('now') WHERE id = ?`
+    `UPDATE licenses SET ${setClause}, updatedAt = datetime('now')${resetReminders} WHERE id = ?`
   ).run(...(values as (string | number | null)[]), id);
 
   if (Object.keys(changes).length > 0) {
@@ -412,7 +420,7 @@ export function updateLicense(
 }
 
 // Renewing a license means: give it a new expiry date and clear the
-// 90/60/30/7-day reminder flags so the email reminder script treats
+// 90/60/30/7-day and expired reminder flags so the email reminder script treats
 // it as a fresh countdown instead of thinking those reminders were
 // already sent for the old expiry date.
 export function renewLicense(
@@ -424,7 +432,8 @@ export function renewLicense(
   db.prepare(
     `UPDATE licenses
      SET expiryDate = ?, updatedAt = datetime('now'),
-         reminded90 = 0, reminded60 = 0, reminded30 = 0, reminded7 = 0
+         reminded90 = 0, reminded60 = 0, reminded30 = 0, reminded7 = 0,
+         remindedExpired = 0
      WHERE id = ?`
   ).run(newExpiryDate, id);
 
@@ -438,34 +447,6 @@ export function renewLicense(
 
 export function deleteLicense(id: string): void {
   db.prepare(`DELETE FROM licenses WHERE id = ?`).run(id);
-}
-
-// Get every license across all clinics that is expiring within
-// `days` days and hasn't had that specific reminder sent yet.
-// Used by the reminder cron job.
-export function getLicensesNeedingReminder(
-  days: 90 | 60 | 30 | 7
-): (License & { clinicEmail: string; clinicName: string })[] {
-  const column = `reminded${days}`;
-  const rows = db
-    .prepare(
-      `SELECT licenses.*, clinics.email as clinicEmail, clinics.name as clinicName
-       FROM licenses
-       JOIN clinics ON clinics.id = licenses.clinicId
-       WHERE ${column} = 0
-       AND date(licenses.expiryDate) <= date('now', '+${days} days')
-       AND date(licenses.expiryDate) >= date('now')`
-    )
-    .all();
-  return JSON.parse(JSON.stringify(rows)) as (License & {
-    clinicEmail: string;
-    clinicName: string;
-  })[];
-}
-
-export function markReminded(id: string, days: 90 | 60 | 30 | 7): void {
-  const column = `reminded${days}`;
-  db.prepare(`UPDATE licenses SET ${column} = 1 WHERE id = ?`).run(id);
 }
 
 // ---------- Phase 1.7: category types ----------

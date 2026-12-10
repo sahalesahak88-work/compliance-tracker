@@ -146,6 +146,14 @@ try {
   // column already exists — nothing to do
 }
 
+// Migration: flag for the one-time "this license has expired" email
+// (see lib/reminders.ts). Same pattern as the migrations above.
+try {
+  db.exec(`ALTER TABLE licenses ADD COLUMN remindedExpired INTEGER NOT NULL DEFAULT 0`);
+} catch {
+  // column already exists — nothing to do
+}
+
 // Migration (Phase 1.7): extend `licenses` with type-specific nullable
 // columns so it can hold items from any category type, not just
 // License/Permit. Table stays named `licenses` for now (rename to
