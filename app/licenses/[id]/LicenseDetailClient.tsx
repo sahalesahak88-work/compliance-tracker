@@ -67,10 +67,12 @@ export default function LicenseDetailClient({
   initialLicense,
   initialHistory,
   categoryName,
+  canDelete,
 }: {
   initialLicense: License;
   initialHistory: LicenseHistoryEntry[];
   categoryName: string | null;
+  canDelete: boolean;
 }) {
   const router = useRouter();
   const [license, setLicense] = useState(initialLicense);
@@ -153,7 +155,14 @@ export default function LicenseDetailClient({
 
   async function handleDelete() {
     setDeleting(true);
-    await fetch(`/api/licenses/${license.id}`, { method: "DELETE" });
+    const res = await fetch(`/api/licenses/${license.id}`, { method: "DELETE" });
+    if (!res.ok) {
+      const data = await res.json().catch(() => ({}));
+      setDeleting(false);
+      setPendingDelete(false);
+      setError(data.error || "Couldn't delete this item.");
+      return;
+    }
     router.push("/dashboard");
   }
 
@@ -420,14 +429,22 @@ export default function LicenseDetailClient({
           )}
         </section>
 
-        <div className="mt-12">
-          <button
-            onClick={() => setPendingDelete(true)}
-            className="text-[13px] text-critical underline underline-offset-4 decoration-critical/40 hover:decoration-critical"
-          >
-            Delete this item
-          </button>
-        </div>
+        {!isEditing && !isRenewing && error && (
+          <p role="alert" className="text-[13px] text-critical border-s-2 border-critical ps-3 py-1 mt-10">
+            {error}
+          </p>
+        )}
+
+        {canDelete && (
+          <div className="mt-12">
+            <button
+              onClick={() => setPendingDelete(true)}
+              className="text-[13px] text-critical underline underline-offset-4 decoration-critical/40 hover:decoration-critical"
+            >
+              Delete this item
+            </button>
+          </div>
+        )}
       </main>
 
       {pendingDelete && (

@@ -1,10 +1,24 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getUserByEmail, getClinicById } from "@/lib/models";
-import { verifyPassword, createToken } from "@/lib/auth";
+import {
+  verifyPassword,
+  createToken,
+  sessionCookieOptions,
+  SESSION_COOKIE_NAME,
+} from "@/lib/auth";
+import { getClientIp, hitRateLimit, resetRateLimit, tooManyRequests } from "@/lib/rateLimit";
+
+// Brute-force protection. Per-account limit stops password guessing
+// against one email; the per-IP limit stops one client spraying many
+// emails. Both windows are 15 minutes.
+const WINDOW_MS = 15 * 60 * 1000;
+const MAX_ATTEMPTS_PER_EMAIL = 5;
+const MAX_ATTEMPTS_PER_IP = 30;
 
 export async function POST(req: NextRequest) {
-  const body = await req.json();
-  const { email, password } = body;
+  const body = await req.json().catch(() => ({}));
+  const email = typeof body.email === "string" ? body.email.trim() : "";
+  const password = typeof body.password === "string" ? body.password : "";
 
   if (!email || !password) {
     return NextResponse.json(
@@ -12,6 +26,13 @@ export async function POST(req: NextRequest) {
       { status: 400 }
     );
   }
+
+  const ipLimit = hitRateLimit(`login:ip:${getClientIp(req)}`, MAX_ATTEMPTS_PER_IP, WINDOW_MS);
+  if (!ipLimit.ok) return tooManyRequests(ipLimit.retryAfterSeconds);
+
+  const emailKey = `login:email:${email.toLowerCase()}`;
+  const emailLimit = hitRateLimit(emailKey, MAX_ATTEMPTS_PER_EMAIL, WINDOW_MS);
+  if (!emailLimit.ok) return tooManyRequests(emailLimit.retryAfterSeconds);
 
   // users is the authoritative login table now (multi-user) — every
   // clinic, including ones that existed before this change, has a
@@ -41,16 +62,14 @@ export async function POST(req: NextRequest) {
     );
   }
 
+  resetRateLimit(emailKey);
+
   const token = createToken(clinic.id, user.id);
   const response = NextResponse.json({
     id: clinic.id,
     name: clinic.name,
     email: user.email,
   });
-  response.cookies.set("token", token, {
-    httpOnly: true,
-    maxAge: 60 * 60 * 24 * 7,
-    path: "/",
-  });
+  response.cookies.set(SESSION_COOKIE_NAME, token, sessionCookieOptions());
   return response;
 }

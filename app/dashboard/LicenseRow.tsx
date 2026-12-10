@@ -19,7 +19,7 @@ interface Props {
   onChecklist: () => void;
   onView: () => void;
   onEdit: () => void;
-  onDelete: () => void;
+  onDelete?: () => void;
 }
 
 export default function LicenseRow({

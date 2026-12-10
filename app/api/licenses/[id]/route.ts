@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getAuthenticatedClinic, getRequestActor } from "@/lib/session";
+import { getAuthenticatedClinic, getRequestActor, requireUser } from "@/lib/session";
+import { canDeleteRecords } from "@/lib/permissions";
 import {
   getLicenseById,
   updateLicense,
@@ -31,10 +32,9 @@ export async function PATCH(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
-  const clinic = getAuthenticatedClinic(req);
-  if (!clinic) {
-    return NextResponse.json({ error: "Not authenticated." }, { status: 401 });
-  }
+  const auth = requireUser(req);
+  if (auth instanceof NextResponse) return auth;
+  const { clinic } = auth;
 
   const { id } = await params;
   const license = getLicenseById(id);
@@ -85,10 +85,9 @@ export async function DELETE(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
-  const clinic = getAuthenticatedClinic(req);
-  if (!clinic) {
-    return NextResponse.json({ error: "Not authenticated." }, { status: 401 });
-  }
+  const auth = requireUser(req, canDeleteRecords);
+  if (auth instanceof NextResponse) return auth;
+  const { clinic } = auth;
 
   const { id } = await params;
   const license = getLicenseById(id);

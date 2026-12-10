@@ -1,6 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClinic, createUser, getClinicByEmail, getUserByEmail } from "@/lib/models";
-import { hashPassword, createToken } from "@/lib/auth";
+import {
+  hashPassword,
+  createToken,
+  sessionCookieOptions,
+  SESSION_COOKIE_NAME,
+} from "@/lib/auth";
 
 export async function POST(req: NextRequest) {
   const body = await req.json();
@@ -44,10 +49,6 @@ export async function POST(req: NextRequest) {
     name: clinic.name,
     email: user.email,
   });
-  response.cookies.set("token", token, {
-    httpOnly: true,
-    maxAge: 60 * 60 * 24 * 7,
-    path: "/",
-  });
+  response.cookies.set(SESSION_COOKIE_NAME, token, sessionCookieOptions());
   return response;
 }
