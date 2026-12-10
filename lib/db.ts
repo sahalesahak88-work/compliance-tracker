@@ -213,6 +213,15 @@ try {
   // column already exists — nothing to do
 }
 
+// Migration: per-user session version. Every session token carries
+// the version it was issued under; bumping it (password change or
+// reset) makes every older token for that user stop working.
+try {
+  db.exec(`ALTER TABLE users ADD COLUMN sessionVersion INTEGER NOT NULL DEFAULT 0`);
+} catch {
+  // column already exists — nothing to do
+}
+
 // Migration: add the `category` column for any dev.db created before
 // this field existed. CREATE TABLE IF NOT EXISTS above only affects
 // brand-new databases, so this ALTER runs once for older ones. The

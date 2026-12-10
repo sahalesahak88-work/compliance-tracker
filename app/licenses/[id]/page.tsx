@@ -1,15 +1,13 @@
 import { cookies } from "next/headers";
 import { redirect, notFound } from "next/navigation";
-import { verifyToken } from "@/lib/auth";
+import { resolveSessionToken } from "@/lib/session";
 import {
-  getClinicById,
   getLicenseById,
   getLicenseHistory,
   getCategoriesForClinic,
   getLicenseDocuments,
   getCpdEntries,
   getRenewalsForLicense,
-  getUserById,
 } from "@/lib/models";
 import { getChecklistFor } from "@/lib/renewalChecklists";
 import { canDeleteRecords } from "@/lib/permissions";
@@ -22,16 +20,11 @@ export default async function LicenseDetailPage({
 }) {
   const cookieStore = await cookies();
   const token = cookieStore.get("token")?.value;
-  const payload = token ? verifyToken(token) : null;
-
-  if (!payload) {
+  const session = resolveSessionToken(token);
+  if (!session) {
     redirect("/login");
   }
-
-  const clinic = getClinicById(payload.clinicId);
-  if (!clinic) {
-    redirect("/login");
-  }
+  const { clinic, user: currentUser } = session;
 
   const { id } = await params;
   const license = getLicenseById(id);
@@ -46,7 +39,6 @@ export default async function LicenseDetailPage({
   const history = getLicenseHistory(id);
   const categories = getCategoriesForClinic(clinic.id);
   const categoryName = categories.find((c) => c.id === license.categoryId)?.name ?? null;
-  const currentUser = payload.userId ? getUserById(payload.userId) : undefined;
   const canDelete = canDeleteRecords(currentUser?.role);
 
   const renewals = getRenewalsForLicense(id);

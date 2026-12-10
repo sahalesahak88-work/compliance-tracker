@@ -67,19 +67,24 @@ export function sessionCookieOptions(maxAge: number = SESSION_MAX_AGE_SECONDS) {
   };
 }
 
-export function createToken(clinicId: string, userId: string): string {
-  return jwt.sign({ clinicId, userId }, getJwtSecret(), {
+export interface SessionTokenPayload {
+  clinicId: string;
+  userId?: string;
+  // users.sessionVersion at the time the token was issued. Missing on
+  // tokens issued before this field existed; treated as 0.
+  sv?: number;
+}
+
+export function createToken(clinicId: string, userId: string, sessionVersion: number = 0): string {
+  return jwt.sign({ clinicId, userId, sv: sessionVersion }, getJwtSecret(), {
     algorithm: "HS256",
     expiresIn: SESSION_MAX_AGE_SECONDS,
   });
 }
 
-export function verifyToken(token: string): { clinicId: string; userId: string } | null {
+export function verifyToken(token: string): SessionTokenPayload | null {
   try {
-    return jwt.verify(token, getJwtSecret(), { algorithms: ["HS256"] }) as {
-      clinicId: string;
-      userId: string;
-    };
+    return jwt.verify(token, getJwtSecret(), { algorithms: ["HS256"] }) as SessionTokenPayload;
   } catch {
     return null;
   }

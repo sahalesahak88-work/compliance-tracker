@@ -1,11 +1,11 @@
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { verifyToken } from "@/lib/auth";
+import { resolveSessionToken } from "@/lib/session";
 
 export default async function Home() {
   const cookieStore = await cookies();
   const token = cookieStore.get("token")?.value;
-  const payload = token ? verifyToken(token) : null;
+  const session = resolveSessionToken(token);
 
-  redirect(payload ? "/dashboard" : "/login");
+  redirect(session ? "/dashboard" : "/login");
 }
