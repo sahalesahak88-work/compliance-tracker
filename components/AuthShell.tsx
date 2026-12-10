@@ -35,7 +35,7 @@ export default function AuthShell({
               Know what lapses next.
             </p>
             <p className="text-[15px] text-[#b4c8c3] mt-4 max-w-[38ch] leading-relaxed">
-              Every DHA, MOH and DOH license on one runway, with reminders
+              Every DHA, DOH and MOHAP license on one runway, with reminders
               at 90, 60, 30 and 7 days.
             </p>
 
@@ -50,7 +50,12 @@ export default function AuthShell({
             </div>
           </div>
 
-          <p className="text-[13px] text-[#b4c8c3]">For UAE clinics, labs and distributors.</p>
+          <p className="text-[13px] text-[#b4c8c3]">
+            For UAE clinics, labs and distributors. ·{" "}
+            <a href="/privacy" className="underline hover:text-white">
+              Privacy
+            </a>
+          </p>
         </div>
       </aside>
 

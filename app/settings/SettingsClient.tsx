@@ -4,6 +4,8 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { CATEGORY_TYPES } from "@/lib/categoryTypes";
 import NotificationsSection from "./NotificationsSection";
+import ScanningSection from "./ScanningSection";
+import { PRIMARY_REGULATORS } from "@/lib/authorities";
 import DirectionSection from "./DirectionSection";
 import type { Locale } from "@/lib/locale";
 
@@ -24,7 +26,7 @@ type UserWithoutPassword = {
   createdAt: string;
 };
 
-const AUTHORITIES = ["DHA", "MOH", "DOH", "FANR", "Other"];
+const AUTHORITY_OPTIONS = [...PRIMARY_REGULATORS, { value: "Other", label: "Other" }];
 
 export default function SettingsClient({
   clinic,
@@ -33,6 +35,7 @@ export default function SettingsClient({
   initialTeamMembers,
   weeklyDigest,
   initialLocale,
+  scanning,
 }: {
   clinic: ClinicWithoutPassword;
   currentUser: UserWithoutPassword;
@@ -40,6 +43,7 @@ export default function SettingsClient({
   initialTeamMembers: UserWithoutPassword[];
   weeklyDigest: boolean;
   initialLocale: Locale;
+  scanning: { enabled: boolean; providerLabel: string | null; unavailableReason: string | null };
 }) {
   const router = useRouter();
   const canManageClinic = currentUser.role === "owner" || currentUser.role === "admin";
@@ -70,6 +74,12 @@ export default function SettingsClient({
         <TeamSection currentUser={currentUser} initialTeamMembers={initialTeamMembers} />
         <CategoryTypesSection enabledTypeKeys={enabledTypeKeys} canManage={canManageClinic} />
         <NotificationsSection initialWeeklyDigest={weeklyDigest} />
+        <ScanningSection
+          initialEnabled={scanning.enabled}
+          providerLabel={scanning.providerLabel}
+          unavailableReason={scanning.unavailableReason}
+          canManage={canManageClinic}
+        />
         <PasswordSection />
         <DirectionSection initialLocale={initialLocale} />
       </main>
@@ -144,9 +154,9 @@ function ProfileSection({
             onChange={(e) => setAuthority(e.target.value)}
             className="w-full bg-surface border border-line-strong rounded-md px-3 py-2 text-[14px] focus:outline-none focus:ring-1 focus:ring-ink focus:border-ink transition"
           >
-            {AUTHORITIES.map((a) => (
-              <option key={a} value={a}>
-                {a}
+            {AUTHORITY_OPTIONS.map((a) => (
+              <option key={a.value} value={a.value}>
+                {a.label}
               </option>
             ))}
           </select>
@@ -499,7 +509,10 @@ function CategoryTypesSection({
       <p className="text-[13px] text-ink-faint mb-5">
         Turning a type off hides it from your dashboard — items you&apos;ve
         already added under it are kept, not deleted, and come back if you
-        re-enable it later. Shared across your whole team.
+        re-enable it later. Shared across your whole team.{" "}
+        <a href="/onboarding/starter" className="text-brand hover:underline">
+          Add licenses from the starter list
+        </a>
       </p>
 
       {!canManage && (

@@ -8,6 +8,8 @@ export interface Clinic {
   email: string;
   password: string; // hashed
   createdAt: string;
+  // 1 when an owner/admin has turned document scanning on.
+  documentScanning?: number;
 }
 
 // A clinic can have several users (owner/admin/member) sharing the
@@ -146,6 +148,10 @@ export function updateClinicProfile(
     data.authority,
     id
   );
+}
+
+export function setClinicDocumentScanning(id: string, enabled: boolean): void {
+  db.prepare(`UPDATE clinics SET documentScanning = ? WHERE id = ?`).run(enabled ? 1 : 0, id);
 }
 
 export function updateClinicPassword(id: string, hashedPassword: string): void {

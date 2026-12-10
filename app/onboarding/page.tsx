@@ -52,13 +52,13 @@ export default function OnboardingPage() {
       return;
     }
 
-    router.push("/dashboard");
+    router.push("/onboarding/starter");
   }
 
   return (
     <div className="min-h-screen bg-paper px-6 py-12 sm:py-16">
       <div className="w-full max-w-xl mx-auto">
-        <p className="text-[13px] text-ink-faint mb-10">Compliance Tracker · Step 2 of 2</p>
+        <p className="text-[13px] text-ink-faint mb-10">Compliance Tracker · Step 2 of 3</p>
         <div>
           <h1 className="text-[24px] font-semibold text-ink tracking-[-0.015em] leading-tight mb-2">
             What do you need to track?
@@ -109,7 +109,7 @@ export default function OnboardingPage() {
             disabled={loading}
             className="bg-ink text-white rounded-md px-5 py-2.5 text-[15px] font-medium hover:bg-brand-dark transition disabled:opacity-50 mt-8"
           >
-            {loading ? "Saving…" : "Continue to dashboard"}
+            {loading ? "Saving…" : "Continue"}
           </button>
         </div>
       </div>

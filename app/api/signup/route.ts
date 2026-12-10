@@ -1,3 +1,4 @@
+import { AUTHORITY_VALUES } from "@/lib/authorities";
 import { NextRequest, NextResponse } from "next/server";
 import { createClinic, createUser, getClinicByEmail, getUserByEmail } from "@/lib/models";
 import {
@@ -32,6 +33,10 @@ export async function POST(req: NextRequest) {
   }
 
   const hashedPassword = await hashPassword(password);
+  if (!AUTHORITY_VALUES.includes(authority)) {
+    return NextResponse.json({ error: "Unrecognized authority." }, { status: 400 });
+  }
+
   const clinic = createClinic({ name, authority, email, hashedPassword });
   // The person who signs up becomes the clinic's first user, as
   // "owner" — they can invite teammates afterward from Settings.

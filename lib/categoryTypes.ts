@@ -32,6 +32,8 @@
 // from both server code (API routes) and client components
 // ("use client" files) alike — that's the whole point.
 
+import { AUTHORITY_VALUES } from "./authorities";
+
 export type FieldType = "text" | "date" | "select";
 
 export interface TypeField {
@@ -61,12 +63,12 @@ export const CATEGORY_TYPES: CategoryType[] = [
   {
     key: "license_permit",
     label: "License / Permit",
-    description: "DHA/MOH/DOH licenses and regulatory permits",
+    description: "DHA/DOH/MOHAP facility licenses, trade, Civil Defence and other permits",
     itemNameLabel: "License / certificate name",
     dueDateLabel: "Expiry date",
     dotColor: "#4F46E5",
     fields: [
-      { key: "authority", label: "Issuing authority", type: "select", options: ["DHA", "MOH", "DOH", "FANR", "Other"], required: true },
+      { key: "authority", label: "Issuing authority", type: "select", options: AUTHORITY_VALUES, required: true },
       { key: "number", label: "License number", type: "text", placeholder: "optional" },
       { key: "issuedDate", label: "Issued date", type: "date" },
     ],

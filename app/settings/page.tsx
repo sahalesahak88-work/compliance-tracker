@@ -4,6 +4,7 @@ import { verifyToken } from "@/lib/auth";
 import { getClinicById, getUserById, getEnabledCategoryTypeKeys, getUsersForClinic, getUserWeeklyDigest } from "@/lib/models";
 import { LOCALE_COOKIE, parseLocale } from "@/lib/locale";
 import SettingsClient from "./SettingsClient";
+import { getScanningConfig } from "@/lib/scanning";
 
 export default async function SettingsPage() {
   const cookieStore = await cookies();
@@ -26,6 +27,7 @@ export default async function SettingsPage() {
   }
 
   const enabledTypeKeys = getEnabledCategoryTypeKeys(clinic.id);
+  const scanningConfig = getScanningConfig();
   const teamMembers = getUsersForClinic(clinic.id).map(({ password: _password, ...rest }) => rest);
 
   // Never pass password hashes down to a client component — they'd
@@ -41,6 +43,11 @@ export default async function SettingsPage() {
       initialTeamMembers={teamMembers}
       weeklyDigest={getUserWeeklyDigest(currentUser.id)}
       initialLocale={parseLocale(cookieStore.get(LOCALE_COOKIE)?.value)}
+      scanning={{
+        enabled: clinic.documentScanning === 1,
+        providerLabel: scanningConfig.providerLabel,
+        unavailableReason: scanningConfig.unavailableReason,
+      }}
     />
   );
 }

@@ -1,5 +1,6 @@
 "use client";
 
+import { PRIMARY_REGULATORS } from "@/lib/authorities";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -76,9 +77,11 @@ export default function SignupPage() {
             onChange={(e) => setAuthority(e.target.value)}
             className={authInput}
           >
-            <option value="DHA">DHA (Dubai)</option>
-            <option value="MOH">MOH (Federal)</option>
-            <option value="DOH">DOH (Abu Dhabi)</option>
+            {PRIMARY_REGULATORS.map((a) => (
+              <option key={a.value} value={a.value}>
+                {a.label}
+              </option>
+            ))}
           </select>
         </div>
 

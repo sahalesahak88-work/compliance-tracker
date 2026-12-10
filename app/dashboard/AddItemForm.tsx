@@ -130,6 +130,7 @@ export function useAddItemForm({
 
       if (data.name) setName(data.name);
       if (data.number) setField("number", data.number);
+      if (data.authority) setField("authority", data.authority);
       if (data.expiryDate) setExpiryDate(data.expiryDate);
       setJustAutoFilled(true);
     } catch {
