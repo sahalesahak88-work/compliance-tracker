@@ -2,13 +2,14 @@
 // so a fresh checkout / Codespace shows a populated dashboard right away.
 //
 // Usage: npx tsx scripts/demo-setup.ts
-// Login afterwards: demo@example.com / demo1234
+// Login afterwards: demo@example.com / demo1234 (or DEMO_PASSWORD if set,
+// which a public deployment should always use).
 
 import { getUserByEmail, createClinic, createUser } from "../lib/models";
 import { hashPassword } from "../lib/auth";
 
 const EMAIL = "demo@example.com";
-const PASSWORD = "demo1234";
+const PASSWORD = process.env.DEMO_PASSWORD || "demo1234";
 
 async function main() {
   if (getUserByEmail(EMAIL)) {
@@ -31,7 +32,7 @@ async function main() {
   });
   process.argv[2] = EMAIL;
   await import("./seed-demo-data");
-  console.log(`\nDemo login: ${EMAIL} / ${PASSWORD}`);
+  console.log(`\nDemo login: ${EMAIL}${process.env.DEMO_PASSWORD ? "" : ` / ${PASSWORD}`}`);
 }
 
 main();
