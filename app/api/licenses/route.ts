@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getAuthenticatedClinic, getRequestActor } from "@/lib/session";
+import { getAuthenticatedClinic, getRequestActor, requireUser } from "@/lib/session";
 import { createLicense, getLicensesForClinic, LICENSE_OPTIONAL_FIELDS } from "@/lib/models";
 import { getCategoryType } from "@/lib/categoryTypes";
 
@@ -13,10 +13,9 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
-  const clinic = getAuthenticatedClinic(req);
-  if (!clinic) {
-    return NextResponse.json({ error: "Not authenticated." }, { status: 401 });
-  }
+  const auth = requireUser(req);
+  if (auth instanceof NextResponse) return auth;
+  const { clinic } = auth;
 
   const body = await req.json();
   const { name, expiryDate } = body;

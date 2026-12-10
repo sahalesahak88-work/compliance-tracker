@@ -57,7 +57,12 @@ free-tier limits before relying on it for a live product.
 ## Moving to production
 - Swap `better-sqlite3` for Postgres (e.g. Vercel Postgres or Supabase) once
   you need a hosted DB or multiple concurrent writers
-- Set a real, secret `JWT_SECRET` env var
+- Set `JWT_SECRET` to a random value of at least 32 characters
+  (`openssl rand -hex 32`). In production the server refuses to start
+  without it; in local dev a built-in dev-only secret is used.
+- Login and forgot-password are rate-limited in memory per server
+  process. If you run more than one instance, move the limiter in
+  `lib/rateLimit.ts` to a shared store.
 - Review data handling against DHA/MOH/DOH requirements before onboarding
   real clinic data — this MVP is a starting point, not a certified system
 

@@ -36,6 +36,7 @@ interface Props {
   initialLicenses: License[];
   enabledTypeKeys: string[];
   initialCategories: Category[];
+  canDelete: boolean;
 }
 
 function getStatus(expiryDate: string): {
@@ -169,6 +170,7 @@ export default function DashboardClient({
   initialLicenses,
   enabledTypeKeys,
   initialCategories,
+  canDelete,
 }: Props) {
   const router = useRouter();
   const [licenses, setLicenses] = useState<License[]>(initialLicenses);
@@ -543,10 +545,15 @@ export default function DashboardClient({
     if (!pendingDeleteId) return;
     const license = licenses.find((l) => l.id === pendingDeleteId);
     setDeleting(true);
-    await fetch(`/api/licenses/${pendingDeleteId}`, { method: "DELETE" });
-    setLicenses((prev) => prev.filter((l) => l.id !== pendingDeleteId));
+    const res = await fetch(`/api/licenses/${pendingDeleteId}`, { method: "DELETE" });
     setDeleting(false);
     setPendingDeleteId(null);
+    if (!res.ok) {
+      const data = await res.json().catch(() => ({}));
+      showToast(data.error || "Couldn't delete this item.", "error");
+      return;
+    }
+    setLicenses((prev) => prev.filter((l) => l.id !== pendingDeleteId));
     showToast(license ? `"${license.name}" deleted.` : "Item deleted.", "info");
   }
 
@@ -1098,7 +1105,7 @@ export default function DashboardClient({
                       <RowActionsMenu
                         onView={() => router.push(`/licenses/${license.id}`)}
                         onEdit={() => startEdit(license)}
-                        onDelete={() => requestDelete(license.id)}
+                        onDelete={canDelete ? () => requestDelete(license.id) : undefined}
                       />
                     </div>
                   </div>

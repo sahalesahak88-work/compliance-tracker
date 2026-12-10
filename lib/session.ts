@@ -1,4 +1,4 @@
-import { NextRequest } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import { verifyToken } from "./auth";
 import { getClinicById, getUserById, Clinic, User } from "./models";
 
@@ -51,4 +51,29 @@ export function getAuthenticatedUser(
 export function getRequestActor(req: NextRequest): { id: string; name: string } | null {
   const resolved = getAuthenticatedUser(req);
   return resolved ? { id: resolved.user.id, name: resolved.user.name } : null;
+}
+
+// For routes that change clinic records. Requires a real per-user
+// session (not just a clinic), so every change is tied to a known
+// teammate and their role can be checked. Pass `allow` to restrict
+// the route further (e.g. canDeleteRecords). Returns either the
+// resolved user + clinic or a ready-to-return error response.
+export function requireUser(
+  req: NextRequest,
+  allow?: (role: User["role"]) => boolean
+): { user: User; clinic: Clinic } | NextResponse {
+  const resolved = getAuthenticatedUser(req);
+  if (!resolved) {
+    return NextResponse.json(
+      { error: "Not authenticated. Please log in again." },
+      { status: 401 }
+    );
+  }
+  if (allow && !allow(resolved.user.role)) {
+    return NextResponse.json(
+      { error: "Only clinic owners and admins can do this." },
+      { status: 403 }
+    );
+  }
+  return resolved;
 }

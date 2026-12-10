@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getAuthenticatedClinic } from "@/lib/session";
+import { getAuthenticatedClinic, requireUser } from "@/lib/session";
 import { createCategory, getCategoriesForClinic } from "@/lib/models";
 import { CATEGORY_TYPES } from "@/lib/categoryTypes";
 
@@ -15,10 +15,9 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
-  const clinic = getAuthenticatedClinic(req);
-  if (!clinic) {
-    return NextResponse.json({ error: "Not authenticated." }, { status: 401 });
-  }
+  const auth = requireUser(req);
+  if (auth instanceof NextResponse) return auth;
+  const { clinic } = auth;
 
   const body = await req.json();
   const { typeKey, name } = body;
