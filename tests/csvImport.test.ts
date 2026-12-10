@@ -3,6 +3,8 @@ import {
   buildCSVTemplate,
   buildImportPayload,
   parseCSV,
+  parseCSVWithLines,
+  fileLineForRow,
   parseCSVLine,
 } from "@/app/dashboard/csvImport";
 import { CATEGORY_TYPES } from "@/lib/categoryTypes";
@@ -29,6 +31,15 @@ describe("parseCSV", () => {
   it("lowercases headers, trims values and skips blank lines", () => {
     const rows = parseCSV("Name,ExpiryDate\r\n Trade License , 2026-12-31 \n\n");
     expect(rows).toEqual([{ name: "Trade License", expirydate: "2026-12-31" }]);
+  });
+
+  it("maps data rows to file line numbers across blank lines", () => {
+    const text = "name,expiryDate\n\nA,2026-01-01\r\n\n  \nB,bad\nC,2026-02-02\n";
+    const { rows, lineNumbers } = parseCSVWithLines(text);
+    expect(rows.map((r) => r.name)).toEqual(["A", "B", "C"]);
+    expect(lineNumbers).toEqual([3, 6, 7]);
+    // Server reports B as data row 2; it sits on line 6 of the file.
+    expect(fileLineForRow(lineNumbers, 2)).toBe(6);
   });
 
   it("returns nothing without a data row", () => {

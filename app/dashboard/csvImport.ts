@@ -38,18 +38,39 @@ export function parseCSVLine(line: string): string[] {
   return result;
 }
 
-export function parseCSV(text: string): Record<string, string>[] {
-  const lines = text.split(/\r?\n/).filter((l) => l.trim().length > 0);
-  if (lines.length < 2) return [];
-  const headers = parseCSVLine(lines[0]).map((h) => h.trim().toLowerCase());
-  return lines.slice(1).map((line) => {
-    const values = parseCSVLine(line);
+// Parses a CSV and remembers, for each data row, its 1-based line number
+// in the file. Blank lines are skipped, so the data-row index alone can't
+// tell the user which line an import error refers to.
+export function parseCSVWithLines(text: string): {
+  rows: Record<string, string>[];
+  lineNumbers: number[];
+} {
+  const lines = text
+    .split(/\r?\n/)
+    .map((content, i) => ({ content, lineNumber: i + 1 }))
+    .filter((l) => l.content.trim().length > 0);
+  if (lines.length < 2) return { rows: [], lineNumbers: [] };
+  const headers = parseCSVLine(lines[0].content).map((h) => h.trim().toLowerCase());
+  const dataLines = lines.slice(1);
+  const rows = dataLines.map(({ content }) => {
+    const values = parseCSVLine(content);
     const row: Record<string, string> = {};
     headers.forEach((h, i) => {
       row[h] = (values[i] || "").trim();
     });
     return row;
   });
+  return { rows, lineNumbers: dataLines.map((l) => l.lineNumber) };
+}
+
+export function parseCSV(text: string): Record<string, string>[] {
+  return parseCSVWithLines(text).rows;
+}
+
+// Server import errors count data rows from 1. Map one back to the line
+// the user sees in the file (header and blank lines included).
+export function fileLineForRow(lineNumbers: number[], row: number): number {
+  return lineNumbers[row - 1] ?? row + 1;
 }
 
 // One CSV can carry rows for every enabled entity type — the `type`

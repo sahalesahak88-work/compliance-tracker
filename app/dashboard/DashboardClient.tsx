@@ -15,7 +15,7 @@ import LicenseList from "./LicenseList";
 import DeleteConfirmDialog from "./DeleteConfirmDialog";
 import ScanNoticeDialog from "./ScanNoticeDialog";
 import Toasts, { useToasts } from "./Toasts";
-import { parseCSV, buildImportPayload, downloadCSVTemplate } from "./csvImport";
+import { parseCSVWithLines, fileLineForRow, buildImportPayload, downloadCSVTemplate } from "./csvImport";
 import { filterAndSortLicenses, type CategoryFilter, type SortOption } from "./licenseFilters";
 import { formatDate } from "@/lib/dates";
 
@@ -81,7 +81,7 @@ export default function DashboardClient({
     setImporting(true);
     try {
       const text = await file.text();
-      const rows = parseCSV(text);
+      const { rows, lineNumbers } = parseCSVWithLines(text);
 
       if (rows.length === 0) {
         showToast("That file doesn't look like a valid CSV.", "error");
@@ -108,11 +108,11 @@ export default function DashboardClient({
       }
 
       if (data.errors.length > 0) {
-        // Server rows count data rows from 1; +1 for the header line so
-        // the number matches the row the user sees in their spreadsheet.
+        // Server rows count data rows from 1; map back to the actual file
+        // line (header and blank lines included) so it matches the file.
         const details = (data.errors as { row: number; reason: string }[])
           .slice(0, 3)
-          .map((err) => `Row ${err.row + 1}: ${err.reason}`)
+          .map((err) => `Line ${fileLineForRow(lineNumbers, err.row)}: ${err.reason}`)
           .join(" ");
         const more = data.errors.length > 3 ? ` (+${data.errors.length - 3} more)` : "";
         showToast(
