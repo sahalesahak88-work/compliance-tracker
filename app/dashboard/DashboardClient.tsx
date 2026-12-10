@@ -212,6 +212,7 @@ export default function DashboardClient({
     setCategoryId("");
     setNewCategoryMode(false);
     setNewCategoryName("");
+    setScannedFile(null);
   }
 
   function handleTypeChange(key: string) {
@@ -266,6 +267,9 @@ export default function DashboardClient({
   const [extracting, setExtracting] = useState(false);
   const [extractError, setExtractError] = useState("");
   const [justAutoFilled, setJustAutoFilled] = useState(false);
+  // The scanned document is kept so it can be attached to the item
+  // once it's saved (see attachScannedFile).
+  const [scannedFile, setScannedFile] = useState<File | null>(null);
 
   const [importing, setImporting] = useState(false);
   const csvInputRef = useRef<HTMLInputElement>(null);
@@ -296,6 +300,7 @@ export default function DashboardClient({
     setExtractError("");
     setJustAutoFilled(false);
     setShowForm(true);
+    setScannedFile(file);
 
     const formData = new FormData();
     formData.append("file", file);
@@ -431,9 +436,24 @@ export default function DashboardClient({
 
     const newLicense: License = await res.json();
     setLicenses((prev) => [...prev, newLicense]);
+    const fileToAttach = scannedFile;
     resetAddForm();
     setShowForm(false);
     showToast(`"${newLicense.name}" added.`, "success");
+    if (fileToAttach) await attachScannedFile(newLicense, fileToAttach);
+  }
+
+  async function attachScannedFile(license: License, file: File) {
+    const form = new FormData();
+    form.append("file", file);
+    form.append("kind", "license");
+    try {
+      const res = await fetch(`/api/licenses/${license.id}/documents`, { method: "POST", body: form });
+      if (!res.ok) throw new Error();
+      showToast(`Saved ${file.name} to "${license.name}".`, "success");
+    } catch {
+      showToast(`Couldn't save ${file.name}. Upload it from the item's page.`, "error");
+    }
   }
 
   function startEdit(license: License) {
@@ -730,6 +750,14 @@ export default function DashboardClient({
             {justAutoFilled && (
               <p className="text-[13px] text-good bg-good-soft rounded-lg px-3 py-2">
                 Filled in from your document — please double-check before saving.
+              </p>
+            )}
+            {scannedFile && (
+              <p className="text-[13px] text-ink-faint">
+                {scannedFile.name} will be saved to this item&apos;s documents.{" "}
+                <button type="button" onClick={() => setScannedFile(null)} className="underline hover:text-ink">
+                  Don&apos;t attach
+                </button>
               </p>
             )}
             {extractError && (
@@ -1140,6 +1168,7 @@ export default function DashboardClient({
 
       {checklistLicense && (
         <ChecklistModal
+          licenseId={checklistLicense.id}
           licenseName={checklistLicense.name}
           typeKey={checklistLicense.typeKey || "license_permit"}
           onClose={() => setChecklistLicense(null)}

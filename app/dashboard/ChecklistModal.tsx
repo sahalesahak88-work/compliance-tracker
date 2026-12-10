@@ -1,27 +1,67 @@
 "use client";
 
-import { useState } from "react";
-import { RENEWAL_CHECKLISTS, DEFAULT_CHECKLIST } from "./ChecklistData";
+import { useEffect, useState } from "react";
+import Link from "next/link";
+import { getChecklistFor } from "@/lib/renewalChecklists";
 import { getTypeDef } from "@/lib/categoryTypes";
 
+// Ticks are saved to the item's renewal record (see
+// /api/licenses/[id]/renewal), so progress is shared with the team
+// and shows on the item's page. Ticking the first box starts a
+// renewal if none is open.
 export default function ChecklistModal({
+  licenseId,
   licenseName,
   typeKey,
   onClose,
 }: {
+  licenseId: string;
   licenseName: string;
   typeKey: string;
   onClose: () => void;
 }) {
-  const items = RENEWAL_CHECKLISTS[typeKey] ?? DEFAULT_CHECKLIST;
+  const items = getChecklistFor(typeKey);
   const typeLabel = getTypeDef(typeKey).label;
-  const [checked, setChecked] = useState<Record<number, boolean>>({});
+  const [ticked, setTicked] = useState<number[]>([]);
+  const [hasOpenRenewal, setHasOpenRenewal] = useState(false);
+  const [saveError, setSaveError] = useState("");
 
-  function toggle(i: number) {
-    setChecked((prev) => ({ ...prev, [i]: !prev[i] }));
+  useEffect(() => {
+    fetch(`/api/licenses/${licenseId}/renewal`)
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (data?.open) {
+          setHasOpenRenewal(true);
+          setTicked(JSON.parse(data.open.checklist));
+        }
+      })
+      .catch(() => {});
+  }, [licenseId]);
+
+  const checked: Record<number, boolean> = Object.fromEntries(ticked.map((i) => [i, true]));
+
+  async function toggle(i: number) {
+    const next = ticked.includes(i) ? ticked.filter((x) => x !== i) : [...ticked, i];
+    setTicked(next);
+    setSaveError("");
+    try {
+      if (!hasOpenRenewal) {
+        const start = await fetch(`/api/licenses/${licenseId}/renewal`, { method: "POST" });
+        if (!start.ok) throw new Error();
+        setHasOpenRenewal(true);
+      }
+      const res = await fetch(`/api/licenses/${licenseId}/renewal`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ checklist: next }),
+      });
+      if (!res.ok) throw new Error();
+    } catch {
+      setSaveError("Couldn't save that tick. Try again.");
+    }
   }
 
-  const doneCount = Object.values(checked).filter(Boolean).length;
+  const doneCount = ticked.length;
 
   return (
     <div className="fixed inset-0 bg-ink/40 flex items-center justify-center z-50 px-4">
@@ -71,6 +111,13 @@ export default function ChecklistModal({
             </li>
           ))}
         </ul>
+
+        {saveError && <p className="text-[12px] text-critical mb-3">{saveError}</p>}
+        <p className="text-[12.5px] mb-4">
+          <Link href={`/licenses/${licenseId}`} className="text-brand font-medium hover:underline">
+            Track submission, payment and approval →
+          </Link>
+        </p>
 
         <p className="text-[11px] text-ink-faint border-t border-line pt-3">
           General guidance based on published DHA/MOHAP/DOH requirements — exact

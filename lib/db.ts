@@ -124,7 +124,65 @@ db.exec(`
     createdAt TEXT NOT NULL DEFAULT (datetime('now')),
     FOREIGN KEY (licenseId) REFERENCES licenses(id) ON DELETE CASCADE
   );
+
+  -- Files attached to a tracked item (the scanned license PDF, a
+  -- renewal receipt, an approval letter...). Only metadata lives here;
+  -- the bytes are written to disk by lib/storage.ts under
+  -- UPLOAD_DIR/<clinicId>/<id>, so moving to S3/Blob storage later
+  -- only means changing that one file. clinicId is denormalised so
+  -- every lookup can be scoped to the caller's clinic in one query.
+  CREATE TABLE IF NOT EXISTS license_documents (
+    id TEXT PRIMARY KEY,
+    licenseId TEXT NOT NULL,
+    clinicId TEXT NOT NULL,
+    fileName TEXT NOT NULL,
+    mimeType TEXT NOT NULL,
+    size INTEGER NOT NULL,
+    kind TEXT NOT NULL DEFAULT 'license',
+    uploadedBy TEXT,
+    uploadedByName TEXT,
+    createdAt TEXT NOT NULL DEFAULT (datetime('now')),
+    FOREIGN KEY (licenseId) REFERENCES licenses(id) ON DELETE CASCADE,
+    FOREIGN KEY (clinicId) REFERENCES clinics(id) ON DELETE CASCADE
+  );
+  CREATE INDEX IF NOT EXISTS idx_license_documents_license ON license_documents(licenseId);
+
+  -- Renewal progress for an item. At most one open renewal per item
+  -- (stage not 'completed'/'cancelled'); finished ones are kept as a
+  -- record of past cycles. 'checklist' is a JSON array of the indexes
+  -- of ticked items from lib/renewalChecklists.ts for this item's
+  -- type. Stage timestamps are set the first time a stage is reached.
+  CREATE TABLE IF NOT EXISTS renewals (
+    id TEXT PRIMARY KEY,
+    licenseId TEXT NOT NULL,
+    clinicId TEXT NOT NULL,
+    stage TEXT NOT NULL DEFAULT 'preparing',
+    checklist TEXT NOT NULL DEFAULT '[]',
+    applicationRef TEXT,
+    feeAmount TEXT,
+    notes TEXT,
+    startedBy TEXT,
+    startedByName TEXT,
+    submittedAt TEXT,
+    paidAt TEXT,
+    approvedAt TEXT,
+    completedAt TEXT,
+    cancelledAt TEXT,
+    createdAt TEXT NOT NULL DEFAULT (datetime('now')),
+    updatedAt TEXT NOT NULL DEFAULT (datetime('now')),
+    FOREIGN KEY (licenseId) REFERENCES licenses(id) ON DELETE CASCADE,
+    FOREIGN KEY (clinicId) REFERENCES clinics(id) ON DELETE CASCADE
+  );
+  CREATE INDEX IF NOT EXISTS idx_renewals_license ON renewals(licenseId);
 `);
+
+// Migration: per-user opt-out for the weekly digest email (on by
+// default for everyone on the team).
+try {
+  db.exec(`ALTER TABLE users ADD COLUMN weeklyDigest INTEGER NOT NULL DEFAULT 1`);
+} catch {
+  // column already exists — nothing to do
+}
 
 // Migration: add the `category` column for any dev.db created before
 // this field existed. CREATE TABLE IF NOT EXISTS above only affects

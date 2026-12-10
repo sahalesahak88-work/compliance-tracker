@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { CATEGORY_TYPES } from "@/lib/categoryTypes";
+import NotificationsSection from "./NotificationsSection";
 
 type ClinicWithoutPassword = {
   id: string;
@@ -28,11 +29,13 @@ export default function SettingsClient({
   currentUser,
   enabledTypeKeys,
   initialTeamMembers,
+  weeklyDigest,
 }: {
   clinic: ClinicWithoutPassword;
   currentUser: UserWithoutPassword;
   enabledTypeKeys: string[];
   initialTeamMembers: UserWithoutPassword[];
+  weeklyDigest: boolean;
 }) {
   const router = useRouter();
   const canManageClinic = currentUser.role === "owner" || currentUser.role === "admin";
@@ -62,6 +65,7 @@ export default function SettingsClient({
         <ProfileSection clinic={clinic} canManage={canManageClinic} />
         <TeamSection currentUser={currentUser} initialTeamMembers={initialTeamMembers} />
         <CategoryTypesSection enabledTypeKeys={enabledTypeKeys} canManage={canManageClinic} />
+        <NotificationsSection initialWeeklyDigest={weeklyDigest} />
         <PasswordSection />
       </main>
     </div>

@@ -1,7 +1,15 @@
 import { cookies } from "next/headers";
 import { redirect, notFound } from "next/navigation";
 import { verifyToken } from "@/lib/auth";
-import { getClinicById, getLicenseById, getLicenseHistory, getCategoriesForClinic } from "@/lib/models";
+import {
+  getClinicById,
+  getLicenseById,
+  getLicenseHistory,
+  getCategoriesForClinic,
+  getLicenseDocuments,
+  getRenewalsForLicense,
+} from "@/lib/models";
+import { getChecklistFor } from "@/lib/renewalChecklists";
 import LicenseDetailClient from "./LicenseDetailClient";
 
 export default async function LicenseDetailPage({
@@ -36,11 +44,20 @@ export default async function LicenseDetailPage({
   const categories = getCategoriesForClinic(clinic.id);
   const categoryName = categories.find((c) => c.id === license.categoryId)?.name ?? null;
 
+  const renewals = getRenewalsForLicense(id);
+  const openRenewal = renewals.find((r) => r.stage !== "completed" && r.stage !== "cancelled") ?? null;
+
   return (
     <LicenseDetailClient
       initialLicense={license}
       initialHistory={history}
       categoryName={categoryName}
+      initialDocuments={getLicenseDocuments(id)}
+      initialRenewal={{
+        open: openRenewal,
+        past: renewals.filter((r) => r !== openRenewal),
+        checklist: getChecklistFor(license.typeKey),
+      }}
     />
   );
 }

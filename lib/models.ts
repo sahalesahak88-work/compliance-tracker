@@ -270,7 +270,7 @@ export function markPasswordResetUsed(id: string): void {
 export interface LicenseHistoryEntry {
   id: string;
   licenseId: string;
-  action: "created" | "updated" | "renewed";
+  action: "created" | "updated" | "renewed" | "renewal" | "document_added" | "document_removed";
   changes: string | null; // JSON string of { field: { from, to } }
   userId: string | null;
   userName: string | null;
@@ -434,6 +434,10 @@ export function renewLicense(
     { expiryDate: { from: before?.expiryDate ?? null, to: newExpiryDate } },
     actor
   );
+
+  // A new expiry date closes any renewal that was being tracked.
+  const open = getOpenRenewal(id);
+  if (open) updateRenewal(open, { stage: "completed" }, actor);
 }
 
 export function deleteLicense(id: string): void {
@@ -551,4 +555,274 @@ export function getCategoriesForClinic(clinicId: string): Category[] {
 
 export function deleteCategory(id: string): void {
   db.prepare(`DELETE FROM categories WHERE id = ?`).run(id);
+}
+// ---------- License documents ----------
+// Metadata only — the bytes live on disk via lib/storage.ts.
+
+export interface LicenseDocument {
+  id: string;
+  licenseId: string;
+  clinicId: string;
+  fileName: string;
+  mimeType: string;
+  size: number;
+  kind: string; // 'license' | 'receipt' | 'approval' | 'other'
+  uploadedBy: string | null;
+  uploadedByName: string | null;
+  createdAt: string;
+}
+
+export const DOCUMENT_KINDS = ["license", "receipt", "approval", "other"] as const;
+
+export function createLicenseDocument(data: {
+  id: string;
+  licenseId: string;
+  clinicId: string;
+  fileName: string;
+  mimeType: string;
+  size: number;
+  kind: string;
+  actor?: { id: string; name: string } | null;
+}): LicenseDocument {
+  db.prepare(
+    `INSERT INTO license_documents (id, licenseId, clinicId, fileName, mimeType, size, kind, uploadedBy, uploadedByName)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
+  ).run(
+    data.id,
+    data.licenseId,
+    data.clinicId,
+    data.fileName,
+    data.mimeType,
+    data.size,
+    data.kind,
+    data.actor?.id ?? null,
+    data.actor?.name ?? null
+  );
+  recordLicenseHistory(
+    data.licenseId,
+    "document_added",
+    { document: { from: null, to: data.fileName } },
+    data.actor
+  );
+  return getLicenseDocument(data.id)!;
+}
+
+export function getLicenseDocument(id: string): LicenseDocument | undefined {
+  const row = db.prepare(`SELECT * FROM license_documents WHERE id = ?`).get(id);
+  return row ? (JSON.parse(JSON.stringify(row)) as LicenseDocument) : undefined;
+}
+
+export function getLicenseDocuments(licenseId: string): LicenseDocument[] {
+  const rows = db
+    .prepare(`SELECT * FROM license_documents WHERE licenseId = ? ORDER BY createdAt DESC`)
+    .all(licenseId);
+  return JSON.parse(JSON.stringify(rows)) as LicenseDocument[];
+}
+
+// All document ids for a clinic's item — used to clean files off disk
+// before the item row (and, by cascade, these rows) is deleted.
+export function getLicenseDocumentIds(licenseId: string): string[] {
+  const rows = db
+    .prepare(`SELECT id FROM license_documents WHERE licenseId = ?`)
+    .all(licenseId) as { id: string }[];
+  return rows.map((r) => r.id);
+}
+
+export function deleteLicenseDocument(
+  doc: LicenseDocument,
+  actor?: { id: string; name: string } | null
+): void {
+  db.prepare(`DELETE FROM license_documents WHERE id = ?`).run(doc.id);
+  recordLicenseHistory(
+    doc.licenseId,
+    "document_removed",
+    { document: { from: doc.fileName, to: null } },
+    actor
+  );
+}
+
+// ---------- Renewal progress ----------
+// Stages run in this order. 'completed' is reached by giving the item
+// its new expiry date (which also calls renewLicense); 'cancelled'
+// closes an open renewal without renewing.
+
+export const RENEWAL_STAGES = ["preparing", "submitted", "paid", "approved", "completed"] as const;
+export type RenewalStage = (typeof RENEWAL_STAGES)[number] | "cancelled";
+
+export interface Renewal {
+  id: string;
+  licenseId: string;
+  clinicId: string;
+  stage: RenewalStage;
+  checklist: string; // JSON number[]
+  applicationRef: string | null;
+  feeAmount: string | null;
+  notes: string | null;
+  startedBy: string | null;
+  startedByName: string | null;
+  submittedAt: string | null;
+  paidAt: string | null;
+  approvedAt: string | null;
+  completedAt: string | null;
+  cancelledAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export function getRenewalById(id: string): Renewal | undefined {
+  const row = db.prepare(`SELECT * FROM renewals WHERE id = ?`).get(id);
+  return row ? (JSON.parse(JSON.stringify(row)) as Renewal) : undefined;
+}
+
+export function getOpenRenewal(licenseId: string): Renewal | undefined {
+  const row = db
+    .prepare(
+      `SELECT * FROM renewals
+       WHERE licenseId = ? AND stage NOT IN ('completed', 'cancelled')
+       ORDER BY createdAt DESC LIMIT 1`
+    )
+    .get(licenseId);
+  return row ? (JSON.parse(JSON.stringify(row)) as Renewal) : undefined;
+}
+
+export function getRenewalsForLicense(licenseId: string): Renewal[] {
+  const rows = db
+    .prepare(`SELECT * FROM renewals WHERE licenseId = ? ORDER BY createdAt DESC`)
+    .all(licenseId);
+  return JSON.parse(JSON.stringify(rows)) as Renewal[];
+}
+
+// Open renewals for every item at a clinic, keyed by licenseId — for
+// the dashboard and the weekly digest.
+export function getOpenRenewalsForClinic(clinicId: string): Record<string, Renewal> {
+  const rows = db
+    .prepare(
+      `SELECT * FROM renewals
+       WHERE clinicId = ? AND stage NOT IN ('completed', 'cancelled')
+       ORDER BY createdAt ASC`
+    )
+    .all(clinicId);
+  const list = JSON.parse(JSON.stringify(rows)) as Renewal[];
+  const byLicense: Record<string, Renewal> = {};
+  for (const r of list) byLicense[r.licenseId] = r;
+  return byLicense;
+}
+
+export function startRenewal(
+  license: { id: string; clinicId: string },
+  actor?: { id: string; name: string } | null
+): Renewal {
+  const existing = getOpenRenewal(license.id);
+  if (existing) return existing;
+  const id = randomUUID();
+  db.prepare(
+    `INSERT INTO renewals (id, licenseId, clinicId, startedBy, startedByName) VALUES (?, ?, ?, ?, ?)`
+  ).run(id, license.id, license.clinicId, actor?.id ?? null, actor?.name ?? null);
+  recordLicenseHistory(license.id, "renewal", { stage: { from: null, to: "preparing" } }, actor);
+  return getRenewalById(id)!;
+}
+
+const STAGE_TIMESTAMP: Partial<Record<RenewalStage, keyof Renewal>> = {
+  submitted: "submittedAt",
+  paid: "paidAt",
+  approved: "approvedAt",
+  completed: "completedAt",
+  cancelled: "cancelledAt",
+};
+
+// Applies a partial update to an open renewal. Moving to a later
+// stage stamps every stage it passes that hasn't been stamped yet
+// (jumping straight to 'approved' also marks submitted + paid), and
+// moving back clears the stamps of the stages it un-does, so the
+// timeline always matches the current stage.
+export function updateRenewal(
+  renewal: Renewal,
+  data: {
+    stage?: RenewalStage;
+    checklist?: number[];
+    applicationRef?: string | null;
+    feeAmount?: string | null;
+    notes?: string | null;
+  },
+  actor?: { id: string; name: string } | null
+): Renewal {
+  const sets: string[] = [];
+  const values: (string | null)[] = [];
+
+  if (data.checklist) {
+    sets.push("checklist = ?");
+    values.push(JSON.stringify([...new Set(data.checklist)].sort((a, b) => a - b)));
+  }
+  for (const key of ["applicationRef", "feeAmount", "notes"] as const) {
+    if (data[key] !== undefined) {
+      sets.push(`${key} = ?`);
+      values.push(data[key] ? String(data[key]) : null);
+    }
+  }
+
+  if (data.stage && data.stage !== renewal.stage) {
+    sets.push("stage = ?");
+    values.push(data.stage);
+    if (data.stage === "cancelled") {
+      sets.push("cancelledAt = datetime('now')");
+    } else {
+      const target = RENEWAL_STAGES.indexOf(data.stage);
+      RENEWAL_STAGES.forEach((stage, i) => {
+        const column = STAGE_TIMESTAMP[stage];
+        if (!column) return;
+        if (i <= target && !renewal[column]) sets.push(`${column} = datetime('now')`);
+        if (i > target && renewal[column]) sets.push(`${column} = NULL`);
+      });
+    }
+    recordLicenseHistory(
+      renewal.licenseId,
+      "renewal",
+      { stage: { from: renewal.stage, to: data.stage } },
+      actor
+    );
+  }
+
+  if (sets.length > 0) {
+    db.prepare(`UPDATE renewals SET ${sets.join(", ")}, updatedAt = datetime('now') WHERE id = ?`).run(
+      ...values,
+      renewal.id
+    );
+  }
+  return getRenewalById(renewal.id)!;
+}
+
+// ---------- Weekly digest ----------
+
+export interface DigestRecipient {
+  id: string;
+  name: string;
+  email: string;
+}
+
+export function getClinicsForDigest(): Clinic[] {
+  const rows = db
+    .prepare(
+      `SELECT c.* FROM clinics c
+       WHERE EXISTS (SELECT 1 FROM users u WHERE u.clinicId = c.id AND u.weeklyDigest = 1)`
+    )
+    .all();
+  return JSON.parse(JSON.stringify(rows)) as Clinic[];
+}
+
+export function getDigestRecipients(clinicId: string): DigestRecipient[] {
+  const rows = db
+    .prepare(`SELECT id, name, email FROM users WHERE clinicId = ? AND weeklyDigest = 1 ORDER BY createdAt ASC`)
+    .all(clinicId);
+  return JSON.parse(JSON.stringify(rows)) as DigestRecipient[];
+}
+
+export function getUserWeeklyDigest(userId: string): boolean {
+  const row = db.prepare(`SELECT weeklyDigest FROM users WHERE id = ?`).get(userId) as
+    | { weeklyDigest: number }
+    | undefined;
+  return row ? row.weeklyDigest === 1 : false;
+}
+
+export function setUserWeeklyDigest(userId: string, enabled: boolean): void {
+  db.prepare(`UPDATE users SET weeklyDigest = ? WHERE id = ?`).run(enabled ? 1 : 0, userId);
 }
