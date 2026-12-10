@@ -62,10 +62,12 @@ export default function LicenseDetailClient({
   initialLicense,
   initialHistory,
   categoryName,
+  canDelete,
 }: {
   initialLicense: License;
   initialHistory: LicenseHistoryEntry[];
   categoryName: string | null;
+  canDelete: boolean;
 }) {
   const router = useRouter();
   const [license, setLicense] = useState(initialLicense);
@@ -148,7 +150,14 @@ export default function LicenseDetailClient({
 
   async function handleDelete() {
     setDeleting(true);
-    await fetch(`/api/licenses/${license.id}`, { method: "DELETE" });
+    const res = await fetch(`/api/licenses/${license.id}`, { method: "DELETE" });
+    if (!res.ok) {
+      const data = await res.json().catch(() => ({}));
+      setDeleting(false);
+      setPendingDelete(false);
+      setError(data.error || "Couldn't delete this item.");
+      return;
+    }
     router.push("/dashboard");
   }
 
@@ -204,6 +213,9 @@ export default function LicenseDetailClient({
                 </div>
               </dl>
 
+              {error && (
+                <p className="text-[13px] text-critical bg-critical-soft rounded-lg px-3 py-2 mt-6">{error}</p>
+              )}
               <div className="flex items-center gap-2 mt-6">
                 <button
                   onClick={() => setIsRenewing(true)}
@@ -217,12 +229,14 @@ export default function LicenseDetailClient({
                 >
                   Edit
                 </button>
-                <button
-                  onClick={() => setPendingDelete(true)}
-                  className="text-[13px] font-medium text-critical hover:bg-critical-soft px-4 py-2 rounded-lg transition ml-auto"
-                >
-                  Delete
-                </button>
+                {canDelete && (
+                  <button
+                    onClick={() => setPendingDelete(true)}
+                    className="text-[13px] font-medium text-critical hover:bg-critical-soft px-4 py-2 rounded-lg transition ml-auto"
+                  >
+                    Delete
+                  </button>
+                )}
               </div>
             </>
           )}

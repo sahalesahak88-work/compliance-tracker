@@ -1,7 +1,14 @@
 import { cookies } from "next/headers";
 import { redirect, notFound } from "next/navigation";
 import { verifyToken } from "@/lib/auth";
-import { getClinicById, getLicenseById, getLicenseHistory, getCategoriesForClinic } from "@/lib/models";
+import {
+  getClinicById,
+  getLicenseById,
+  getLicenseHistory,
+  getCategoriesForClinic,
+  getUserById,
+} from "@/lib/models";
+import { canDeleteRecords } from "@/lib/permissions";
 import LicenseDetailClient from "./LicenseDetailClient";
 
 export default async function LicenseDetailPage({
@@ -35,12 +42,15 @@ export default async function LicenseDetailPage({
   const history = getLicenseHistory(id);
   const categories = getCategoriesForClinic(clinic.id);
   const categoryName = categories.find((c) => c.id === license.categoryId)?.name ?? null;
+  const currentUser = payload.userId ? getUserById(payload.userId) : undefined;
+  const canDelete = canDeleteRecords(currentUser?.role);
 
   return (
     <LicenseDetailClient
       initialLicense={license}
       initialHistory={history}
       categoryName={categoryName}
+      canDelete={canDelete}
     />
   );
 }

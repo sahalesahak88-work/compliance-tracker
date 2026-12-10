@@ -1,15 +1,15 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getAuthenticatedClinic } from "@/lib/session";
+import { requireUser } from "@/lib/session";
+import { canDeleteRecords } from "@/lib/permissions";
 import { getCategoryById, deleteCategory } from "@/lib/models";
 
 export async function DELETE(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
-  const clinic = getAuthenticatedClinic(req);
-  if (!clinic) {
-    return NextResponse.json({ error: "Not authenticated." }, { status: 401 });
-  }
+  const auth = requireUser(req, canDeleteRecords);
+  if (auth instanceof NextResponse) return auth;
+  const { clinic } = auth;
 
   const { id } = await params;
   const category = getCategoryById(id);

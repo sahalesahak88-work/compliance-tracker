@@ -7,7 +7,9 @@ import {
   hasCompletedCategoryOnboarding,
   getEnabledCategoryTypeKeys,
   getCategoriesForClinic,
+  getUserById,
 } from "@/lib/models";
+import { canDeleteRecords } from "@/lib/permissions";
 import DashboardClient from "./DashboardClient";
 
 export default async function DashboardPage() {
@@ -35,6 +37,10 @@ export default async function DashboardPage() {
   const licenses = getLicensesForClinic(clinic.id);
   const enabledTypeKeys = getEnabledCategoryTypeKeys(clinic.id);
   const categories = getCategoriesForClinic(clinic.id);
+  // Old pre-multi-user tokens have no userId; treat them as no
+  // delete rights (the API would refuse them anyway).
+  const currentUser = payload.userId ? getUserById(payload.userId) : undefined;
+  const canDelete = canDeleteRecords(currentUser?.role);
 
   return (
     <DashboardClient
@@ -42,6 +48,7 @@ export default async function DashboardPage() {
       initialLicenses={licenses}
       enabledTypeKeys={enabledTypeKeys}
       initialCategories={categories}
+      canDelete={canDelete}
     />
   );
 }

@@ -1,15 +1,14 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getAuthenticatedClinic, getRequestActor } from "@/lib/session";
+import { getRequestActor, requireUser } from "@/lib/session";
 import { getLicenseById, renewLicense } from "@/lib/models";
 
 export async function POST(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
-  const clinic = getAuthenticatedClinic(req);
-  if (!clinic) {
-    return NextResponse.json({ error: "Not authenticated." }, { status: 401 });
-  }
+  const auth = requireUser(req);
+  if (auth instanceof NextResponse) return auth;
+  const { clinic } = auth;
 
   const { id } = await params;
   const license = getLicenseById(id);

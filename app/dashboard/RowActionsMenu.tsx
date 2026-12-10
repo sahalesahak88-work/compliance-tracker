@@ -9,7 +9,7 @@ export default function RowActionsMenu({
 }: {
   onView?: () => void;
   onEdit: () => void;
-  onDelete: () => void;
+  onDelete?: () => void;
 }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
@@ -59,15 +59,17 @@ export default function RowActionsMenu({
           >
             Edit
           </button>
-          <button
-            onClick={() => {
-              onDelete();
-              setOpen(false);
-            }}
-            className="w-full text-left px-3 py-2 text-[13px] text-critical hover:bg-critical-soft"
-          >
-            Delete
-          </button>
+          {onDelete && (
+            <button
+              onClick={() => {
+                onDelete();
+                setOpen(false);
+              }}
+              className="w-full text-left px-3 py-2 text-[13px] text-critical hover:bg-critical-soft"
+            >
+              Delete
+            </button>
+          )}
         </div>
       )}
     </div>
