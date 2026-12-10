@@ -1,5 +1,5 @@
 node_modules/
 .next/
-dev.db
+dev.db*
 .env
 uploads/
