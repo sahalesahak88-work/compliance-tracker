@@ -3,6 +3,7 @@ import { getRequestActor, requireUser } from "@/lib/session";
 import { createLicenses, LICENSE_OPTIONAL_FIELDS, type LicenseOptionalField } from "@/lib/models";
 import { CATEGORY_TYPES, getCategoryType } from "@/lib/categoryTypes";
 import { normalizeAuthority } from "@/lib/authorities";
+import { parseImportDate } from "@/lib/dates";
 
 const VALID_CATEGORIES = ["Facility", "Staff", "Equipment", "Insurance", "Other"];
 const VALID_TYPE_KEYS = CATEGORY_TYPES.map((t) => t.key);
@@ -27,14 +28,17 @@ export async function POST(req: NextRequest) {
 
   rows.forEach((row: Record<string, unknown>, i: number) => {
     const name = typeof row.name === "string" ? row.name.trim() : "";
-    const expiryDate = typeof row.expiryDate === "string" ? row.expiryDate.trim() : "";
+    const rawExpiry = typeof row.expiryDate === "string" ? row.expiryDate.trim() : "";
 
-    if (!name || !expiryDate) {
+    if (!name || !rawExpiry) {
       errors.push({ row: i + 1, reason: "Missing name or expiry date." });
       return;
     }
-    if (Number.isNaN(new Date(expiryDate).getTime())) {
-      errors.push({ row: i + 1, reason: `Unrecognized expiry date: "${expiryDate}"` });
+    // Store every imported date as ISO yyyy-mm-dd. Numeric dates are
+    // read day first (dd/mm/yyyy), never US month/day.
+    const expiryDate = parseImportDate(rawExpiry);
+    if (!expiryDate) {
+      errors.push({ row: i + 1, reason: `Unrecognized expiry date "${rawExpiry}". Use dd/mm/yyyy or yyyy-mm-dd.` });
       return;
     }
 
@@ -63,13 +67,29 @@ export async function POST(req: NextRequest) {
       notes: typeof row.notes === "string" ? row.notes.trim() : undefined,
     };
 
+    const dateFieldKeys = new Set(typeDef.fields.filter((f) => f.type === "date").map((f) => f.key));
+    let badDate: string | null = null;
+
     for (const field of LICENSE_OPTIONAL_FIELDS) {
       if (field === "typeKey" || field === "category" || field === "notes") continue;
       if (!allowedFieldKeys.has(field)) continue;
       const raw = row[field];
       if (typeof raw === "string" && raw.trim()) {
-        entry[field] = field === "authority" ? normalizeAuthority(raw) ?? "Other" : raw.trim();
+        if (dateFieldKeys.has(field)) {
+          const iso = parseImportDate(raw);
+          if (!iso) {
+            badDate = `Unrecognized ${field} "${raw.trim()}". Use dd/mm/yyyy or yyyy-mm-dd.`;
+            break;
+          }
+          entry[field] = iso;
+        } else {
+          entry[field] = field === "authority" ? normalizeAuthority(raw) ?? "Other" : raw.trim();
+        }
       }
+    }
+    if (badDate) {
+      errors.push({ row: i + 1, reason: badDate });
+      return;
     }
 
     valid.push(entry);
