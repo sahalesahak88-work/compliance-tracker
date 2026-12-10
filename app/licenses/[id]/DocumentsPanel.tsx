@@ -2,6 +2,7 @@
 
 import { useRef, useState } from "react";
 import type { LicenseDocument } from "@/lib/models";
+import { formatDate } from "@/lib/dates";
 
 const KIND_LABELS: Record<string, string> = {
   license: "License / certificate",
@@ -132,7 +133,7 @@ export default function DocumentsPanel({
                   </a>
                   <p className="text-[12px] text-ink-faint">
                     {KIND_LABELS[doc.kind] ?? doc.kind} · {formatSize(doc.size)} ·{" "}
-                    {new Date(doc.createdAt.replace(" ", "T") + "Z").toLocaleDateString()}
+                    {formatDate(doc.createdAt)}
                     {doc.uploadedByName ? ` · ${doc.uploadedByName}` : ""}
                   </p>
                 </div>

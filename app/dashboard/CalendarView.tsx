@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { dayPartsInZone, formatDate, formatMonthYear, isoDateParts } from "@/lib/dates";
 
 type License = {
   id: string;
@@ -16,12 +17,15 @@ function riskColor(daysLeft: number) {
   return "bg-good";
 }
 
+// First day of the current month in UAE time, so the cursor and the
+// "today" highlight agree across Dubai midnight.
+function currentMonthStart() {
+  const [y, m] = dayPartsInZone(new Date());
+  return new Date(y, m - 1, 1);
+}
+
 export default function CalendarView({ licenses }: { licenses: License[] }) {
-  const [cursor, setCursor] = useState(() => {
-    const d = new Date();
-    d.setDate(1);
-    return d;
-  });
+  const [cursor, setCursor] = useState(currentMonthStart);
 
   const year = cursor.getFullYear();
   const month = cursor.getMonth();
@@ -29,9 +33,10 @@ export default function CalendarView({ licenses }: { licenses: License[] }) {
   const licensesByDay = useMemo(() => {
     const map = new Map<number, License[]>();
     for (const lic of licenses) {
-      const d = new Date(lic.expiryDate);
-      if (d.getFullYear() === year && d.getMonth() === month) {
-        const day = d.getDate();
+      // Parse the stored calendar date directly so no time zone shift
+      // can move an expiry onto the wrong day.
+      const [y, m, day] = isoDateParts(lic.expiryDate);
+      if (y === year && m - 1 === month) {
         if (!map.has(day)) map.set(day, []);
         map.get(day)!.push(lic);
       }
@@ -39,32 +44,27 @@ export default function CalendarView({ licenses }: { licenses: License[] }) {
     return map;
   }, [licenses, year, month]);
 
-  const firstWeekday = new Date(year, month, 1).getDay();
+  // Weeks start on Monday (UAE working week, Sat/Sun weekend).
+  const firstWeekday = (new Date(year, month, 1).getDay() + 6) % 7;
   const daysInMonth = new Date(year, month + 1, 0).getDate();
-  const today = new Date();
-  const isCurrentMonth =
-    today.getFullYear() === year && today.getMonth() === month;
+  const [todayYear, todayMonth, todayDay] = dayPartsInZone(new Date());
+  const isCurrentMonth = todayYear === year && todayMonth - 1 === month;
 
   const cells: (number | null)[] = [
     ...Array(firstWeekday).fill(null),
     ...Array.from({ length: daysInMonth }, (_, i) => i + 1),
   ];
 
-  const monthLabel = cursor.toLocaleDateString("en-US", {
-    month: "long",
-    year: "numeric",
-  });
+  const monthLabel = formatMonthYear(year, month);
 
   function shiftMonth(delta: number) {
     setCursor(new Date(year, month + delta, 1));
   }
 
   function daysUntil(dateStr: string) {
-    const d = new Date(dateStr);
-    d.setHours(0, 0, 0, 0);
-    const t = new Date();
-    t.setHours(0, 0, 0, 0);
-    return Math.ceil((d.getTime() - t.getTime()) / (1000 * 60 * 60 * 24));
+    // Same calendar days as the grid and the Dubai "today" highlight.
+    const [y, m, d] = isoDateParts(dateStr);
+    return Math.round((Date.UTC(y, m - 1, d) - Date.UTC(todayYear, todayMonth - 1, todayDay)) / 86400000);
   }
 
   return (
@@ -79,7 +79,7 @@ export default function CalendarView({ licenses }: { licenses: License[] }) {
             ‹
           </button>
           <button
-            onClick={() => setCursor(new Date(new Date().getFullYear(), new Date().getMonth(), 1))}
+            onClick={() => setCursor(currentMonthStart())}
             className="px-3 h-8 rounded-lg border border-line text-ink-soft hover:bg-paper text-sm"
           >
             Today
@@ -94,7 +94,7 @@ export default function CalendarView({ licenses }: { licenses: License[] }) {
       </div>
 
       <div className="grid grid-cols-7 gap-1 mb-1">
-        {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((d) => (
+        {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((d) => (
           <div
             key={d}
             className="text-center text-xs font-medium text-ink-faint py-1"
@@ -110,7 +110,7 @@ export default function CalendarView({ licenses }: { licenses: License[] }) {
             return <div key={`empty-${i}`} className="aspect-square" />;
           }
           const dayLicenses = licensesByDay.get(day) ?? [];
-          const isToday = isCurrentMonth && today.getDate() === day;
+          const isToday = isCurrentMonth && todayDay === day;
 
           return (
             <div
@@ -132,7 +132,7 @@ export default function CalendarView({ licenses }: { licenses: License[] }) {
                 {dayLicenses.slice(0, 2).map((lic) => (
                   <div
                     key={lic.id}
-                    title={`${lic.name} — expires ${lic.expiryDate}`}
+                    title={`${lic.name} — expires ${formatDate(lic.expiryDate)}`}
                     className={`text-[10px] leading-tight text-white rounded px-1 truncate ${riskColor(
                       daysUntil(lic.expiryDate)
                     )}`}

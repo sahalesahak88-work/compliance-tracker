@@ -5,6 +5,7 @@ import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
 import { getTypeDef, buildDetailLine } from "@/lib/categoryTypes";
 import type { License } from "@/lib/models";
+import { formatDate, formatToday } from "@/lib/dates";
 
 function daysUntil(dateStr: string) {
   const d = new Date(dateStr);
@@ -96,7 +97,7 @@ export default function ExportButton({
     doc.setFontSize(10);
     doc.setTextColor(100, 100, 100);
     doc.text(`Clinic: ${clinicName}`, 14, 26);
-    doc.text(`Generated: ${new Date().toLocaleDateString()}`, 14, 32);
+    doc.text(`Generated: ${formatToday()}`, 14, 32);
 
     const critical = licenses.filter((l) => daysUntil(l.expiryDate) <= 30).length;
     const upcoming = licenses.filter((l) => {
@@ -122,7 +123,7 @@ export default function ExportButton({
           l.name,
           getTypeDef(typeKey).label,
           buildDetailLine(typeKey, l as unknown as Record<string, unknown>),
-          l.expiryDate,
+          formatDate(l.expiryDate),
           statusLabel(daysUntil(l.expiryDate)),
         ];
       }),

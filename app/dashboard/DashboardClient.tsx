@@ -17,6 +17,7 @@ import ScanNoticeDialog from "./ScanNoticeDialog";
 import Toasts, { useToasts } from "./Toasts";
 import { parseCSV, buildImportPayload, downloadCSVTemplate } from "./csvImport";
 import { filterAndSortLicenses, type CategoryFilter, type SortOption } from "./licenseFilters";
+import { formatDate } from "@/lib/dates";
 
 interface Props {
   clinic: Omit<Clinic, "password">;
@@ -137,7 +138,7 @@ export default function DashboardClient({
   function handleRenewed(updated: License) {
     setLicenses((prev) => prev.map((l) => (l.id === updated.id ? updated : l)));
     setRenewingId(null);
-    showToast(`Renewed until ${new Date(updated.expiryDate).toLocaleDateString()}.`, "success");
+    showToast(`Renewed until ${formatDate(updated.expiryDate)}.`, "success");
   }
 
   async function confirmDelete() {

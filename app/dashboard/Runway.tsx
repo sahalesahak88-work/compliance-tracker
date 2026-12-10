@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { formatDate } from "@/lib/dates";
 
 interface RunwayItem {
   id: string;
@@ -25,13 +26,6 @@ function daysUntil(expiryDate: string): number {
   return Math.ceil((new Date(expiryDate).getTime() - Date.now()) / DAY_MS);
 }
 
-function formatDate(expiryDate: string): string {
-  return new Date(expiryDate).toLocaleDateString("en-GB", {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-  });
-}
 
 function describe(daysLeft: number): string {
   if (daysLeft < 0) {

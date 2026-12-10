@@ -6,6 +6,7 @@ import { getExpiryStatus, type Risk } from "@/lib/expiry";
 import { describeLateStatus, getLateStatus, localToday } from "@/lib/penalties";
 import { CATEGORY_TYPE_DOT, getTypeDef, buildDetailLine } from "@/lib/categoryTypes";
 import RowActionsMenu from "./RowActionsMenu";
+import { formatDate } from "@/lib/dates";
 
 const RISK_STYLES: Record<Risk, { bar: string; badgeBg: string; badgeText: string }> = {
   critical: { bar: "bg-critical", badgeBg: "bg-critical-soft", badgeText: "text-critical" },
@@ -60,7 +61,7 @@ export default function LicenseRow({
           </div>
           <p className="text-[12.5px] text-ink-faint mt-1 leading-snug">
             {detailLine ? `${detailLine} · ` : ""}
-            {itemTypeDef.dueDateLabel} {new Date(license.expiryDate).toLocaleDateString()}
+            {itemTypeDef.dueDateLabel} {formatDate(license.expiryDate)}
             {license.notes ? ` · ${license.notes}` : ""}
           </p>
           {late?.rule && (

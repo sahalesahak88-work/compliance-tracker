@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import type { License } from "@/lib/models";
+import { formatDate } from "@/lib/dates";
 
 const INPUT_CLASS =
   "bg-surface border border-line rounded-lg px-3 py-2 text-[14px] focus:outline-none focus:ring-2 focus:ring-brand/25 focus:border-brand";
@@ -50,7 +51,7 @@ export default function RenewItemRow({ license, onRenewed, onCancel }: Props) {
       <div>
         <p className="text-[15px] font-medium text-ink">{license.name}</p>
         <p className="text-[13px] text-ink-faint mt-0.5">
-          Currently due {new Date(license.expiryDate).toLocaleDateString()}
+          Currently due {formatDate(license.expiryDate)}
         </p>
       </div>
       <div className="flex items-center gap-2">

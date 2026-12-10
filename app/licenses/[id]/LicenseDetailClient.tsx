@@ -11,14 +11,8 @@ import RenewalTracker, { type RenewalState } from "./RenewalTracker";
 import { RENEWAL_STAGE_LABELS } from "@/lib/renewalStages";
 import LicenseCapsule, { daysUntil, describeDays } from "@/components/LicenseCapsule";
 import { describeLateStatus, getLateStatus, localToday } from "@/lib/penalties";
+import { formatDate } from "@/lib/dates";
 
-function formatDate(date: string): string {
-  return new Date(date).toLocaleDateString("en-GB", {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-  });
-}
 
 // "90, 60" from the reminder flags the email job sets, longest lead first.
 function remindersSent(license: License): string {

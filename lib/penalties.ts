@@ -1,3 +1,4 @@
+import { formatDate } from "./dates";
 // What happens after a license expires: late-renewal fines, automatic
 // cancellation, and how often to keep reminding the clinic.
 //
@@ -135,13 +136,7 @@ export function formatAed(amount: number): string {
 
 // dd MMM yyyy, e.g. "09 Jun 2027".
 export function formatShortDate(isoDate: string): string {
-  const [y, m, d] = isoDate.slice(0, 10).split("-").map(Number);
-  return new Date(Date.UTC(y, m - 1, d)).toLocaleDateString("en-GB", {
-    day: "2-digit",
-    month: "short",
-    year: "numeric",
-    timeZone: "UTC",
-  });
+  return formatDate(isoDate.slice(0, 10));
 }
 
 // One-line summary for the dashboard row and detail page.

@@ -18,6 +18,7 @@ import {
 } from "./models";
 import { getTypeDef } from "./categoryTypes";
 import { RENEWAL_STAGE_LABELS } from "./renewalStages";
+import { formatDate } from "./dates";
 
 export const DIGEST_WINDOW_DAYS = 90;
 
@@ -61,7 +62,7 @@ export function buildClinicDigest(
       id: l.id,
       name: l.name,
       typeLabel: getTypeDef(l.typeKey || "license_permit").label,
-      expiryDate: l.expiryDate.slice(0, 10),
+      expiryDate: l.expiryDate,
       daysLeft,
       renewalStage: renewal ? renewal.stage : null,
     };
@@ -85,10 +86,6 @@ function escapeHtml(value: string): string {
   return value.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 }
 
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-function formatDate(dateStr: string): string {
-  return `${+dateStr.slice(8, 10)} ${MONTHS[+dateStr.slice(5, 7) - 1]} ${dateStr.slice(0, 4)}`;
-}
 
 function whenText(daysLeft: number): string {
   if (daysLeft < 0) return `${-daysLeft} day${daysLeft === -1 ? "" : "s"} ago`;
@@ -116,7 +113,7 @@ function section(title: string, color: string, items: DigestItem[], appUrl: stri
         : `<span style="color:#5f757b">No renewal started</span>`;
       return `<tr>
         <td style="padding:8px 0;border-top:1px solid #dde5e0">${name}<br><span style="color:#5f757b;font-size:13px">${escapeHtml(i.typeLabel)}</span></td>
-        <td style="padding:8px 0 8px 12px;border-top:1px solid #dde5e0;white-space:nowrap;font-size:13px">${formatDate(i.expiryDate)}<br><span style="color:${color}">${whenText(i.daysLeft)}</span></td>
+        <td style="padding:8px 0 8px 12px;border-top:1px solid #dde5e0;white-space:nowrap;font-size:13px">${escapeHtml(formatDate(i.expiryDate))}<br><span style="color:${color}">${whenText(i.daysLeft)}</span></td>
         <td style="padding:8px 0 8px 12px;border-top:1px solid #dde5e0;font-size:13px">${stage}</td>
       </tr>`;
     })
