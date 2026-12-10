@@ -32,3 +32,11 @@ describe("formatDate", () => {
     expect(formatMonthYear(2026, 8)).toBe("September 2026");
   });
 });
+
+describe("isoDateParts", () => {
+  it("reads ISO dates directly and falls back for older formats", async () => {
+    const { isoDateParts } = await import("@/lib/dates");
+    expect(isoDateParts("2027-06-09")).toEqual([2027, 6, 9]);
+    expect(isoDateParts("06/09/2027")).toEqual([2027, 6, 9]);
+  });
+});

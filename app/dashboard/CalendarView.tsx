@@ -17,12 +17,15 @@ function riskColor(daysLeft: number) {
   return "bg-good";
 }
 
+// First day of the current month in UAE time, so the cursor and the
+// "today" highlight agree across Dubai midnight.
+function currentMonthStart() {
+  const [y, m] = dayPartsInZone(new Date());
+  return new Date(y, m - 1, 1);
+}
+
 export default function CalendarView({ licenses }: { licenses: License[] }) {
-  const [cursor, setCursor] = useState(() => {
-    const d = new Date();
-    d.setDate(1);
-    return d;
-  });
+  const [cursor, setCursor] = useState(currentMonthStart);
 
   const year = cursor.getFullYear();
   const month = cursor.getMonth();
@@ -78,7 +81,7 @@ export default function CalendarView({ licenses }: { licenses: License[] }) {
             ‹
           </button>
           <button
-            onClick={() => setCursor(new Date(new Date().getFullYear(), new Date().getMonth(), 1))}
+            onClick={() => setCursor(currentMonthStart())}
             className="px-3 h-8 rounded-lg border border-line text-ink-soft hover:bg-paper text-sm"
           >
             Today

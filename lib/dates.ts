@@ -63,7 +63,13 @@ export function formatMonthYear(year: number, monthIndex: number): string {
   return `${MONTHS_LONG[monthIndex]} ${year}`;
 }
 
-// Parse "YYYY-MM-DD..." into calendar parts without time zone shifts.
-export function isoDateParts(isoDate: string): [number, number, number] {
-  return [Number(isoDate.slice(0, 4)), Number(isoDate.slice(5, 7)), Number(isoDate.slice(8, 10))];
+// Calendar parts of a stored date. "YYYY-MM-DD..." is read directly,
+// with no time zone shift. Older non-ISO values (e.g. "06/09/2027" from
+// early CSV imports) fall back to the browser's Date parsing.
+export function isoDateParts(value: string): [number, number, number] {
+  if (/^\d{4}-\d{2}-\d{2}/.test(value)) {
+    return [Number(value.slice(0, 4)), Number(value.slice(5, 7)), Number(value.slice(8, 10))];
+  }
+  const d = new Date(value);
+  return [d.getFullYear(), d.getMonth() + 1, d.getDate()];
 }

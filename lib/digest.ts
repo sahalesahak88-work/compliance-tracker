@@ -113,7 +113,7 @@ function section(title: string, color: string, items: DigestItem[], appUrl: stri
         : `<span style="color:#5f757b">No renewal started</span>`;
       return `<tr>
         <td style="padding:8px 0;border-top:1px solid #dde5e0">${name}<br><span style="color:#5f757b;font-size:13px">${escapeHtml(i.typeLabel)}</span></td>
-        <td style="padding:8px 0 8px 12px;border-top:1px solid #dde5e0;white-space:nowrap;font-size:13px">${formatDate(i.expiryDate)}<br><span style="color:${color}">${whenText(i.daysLeft)}</span></td>
+        <td style="padding:8px 0 8px 12px;border-top:1px solid #dde5e0;white-space:nowrap;font-size:13px">${escapeHtml(formatDate(i.expiryDate))}<br><span style="color:${color}">${whenText(i.daysLeft)}</span></td>
         <td style="padding:8px 0 8px 12px;border-top:1px solid #dde5e0;font-size:13px">${stage}</td>
       </tr>`;
     })
