@@ -1,3 +1,5 @@
+import { AUTHORITY_VALUES } from "@/lib/authorities";
+
 // Client-safe mirror of CATEGORY_TYPES in lib/db.ts (that file imports
 // node:sqlite, so it can't be imported from client components). Keep
 // the two in sync: the `key` values here must match the typeKey
@@ -34,7 +36,7 @@ export const CATEGORY_TYPE_DEFS: CategoryTypeDef[] = [
     itemNameLabel: "License / certificate name",
     dueDateLabel: "Expiry date",
     fields: [
-      { key: "authority", label: "Issuing authority", type: "select", options: ["DHA", "MOH", "DOH", "FANR", "Other"], required: true },
+      { key: "authority", label: "Issuing authority", type: "select", options: AUTHORITY_VALUES, required: true },
       { key: "number", label: "License number", type: "text", placeholder: "optional" },
       { key: "issuedDate", label: "Issued date", type: "date" },
     ],

@@ -30,7 +30,7 @@ export async function PATCH(req: NextRequest) {
   if (!name) {
     return NextResponse.json({ error: "Clinic name is required." }, { status: 400 });
   }
-  if (!LICENSE_AUTHORITIES.includes(authority as (typeof LICENSE_AUTHORITIES)[number])) {
+  if (!LICENSE_AUTHORITIES.includes(authority)) {
     return NextResponse.json({ error: "Unrecognized authority." }, { status: 400 });
   }
 

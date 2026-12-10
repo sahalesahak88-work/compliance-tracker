@@ -207,6 +207,22 @@ try {
   // column already exists — nothing to do
 }
 
+// Migration: the federal regulator was stored as "MOH"; its name is
+// MOHAP (Ministry of Health and Prevention). Rename stored values so
+// filters, exports and the authority dropdown all agree. Idempotent.
+db.exec(`UPDATE licenses SET authority = 'MOHAP' WHERE authority = 'MOH'`);
+db.exec(`UPDATE clinics SET authority = 'MOHAP' WHERE authority = 'MOH'`);
+
+// Migration: per-clinic switch for document scanning (sending an
+// uploaded file to an external AI service to auto-fill fields). Off
+// by default: an owner/admin turns it on in Settings after reading
+// the privacy notice. See app/api/extract-license/route.ts.
+try {
+  db.exec(`ALTER TABLE clinics ADD COLUMN documentScanning INTEGER NOT NULL DEFAULT 0`);
+} catch {
+  // column already exists — nothing to do
+}
+
 // Migration: flag for the one-time "this license has expired" email
 // (see lib/reminders.ts). Same pattern as the migrations above.
 try {
@@ -307,8 +323,7 @@ for (const [column, definition] of phase17Columns) {
 export const LICENSE_CATEGORIES = ["Facility", "Staff", "Equipment", "Insurance", "Other"] as const;
 export type LicenseCategory = (typeof LICENSE_CATEGORIES)[number];
 
-export const LICENSE_AUTHORITIES = ["DHA", "MOH", "DOH", "FANR", "Other"] as const;
-export type LicenseAuthority = (typeof LICENSE_AUTHORITIES)[number];
+export { AUTHORITY_VALUES as LICENSE_AUTHORITIES, PRIMARY_REGULATOR_VALUES } from "./authorities";
 
 // owner: full control, can manage team/billing, can't be removed if
 //        they're the clinic's last owner.

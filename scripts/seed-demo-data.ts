@@ -67,7 +67,7 @@ const items: SeedItem[] = [
     name: "Radiology Center License",
     expiryDate: daysFromNow(55),
     typeKey: "license_permit",
-    fields: { authority: "MOH", number: "MOH-RAD-1187", issuedDate: daysFromNow(-310) },
+    fields: { authority: "MOHAP", number: "MOH-RAD-1187", issuedDate: daysFromNow(-310) },
   },
   {
     name: "Pharmacy Trading License",
@@ -108,7 +108,7 @@ const items: SeedItem[] = [
     fields: { staffName: "Dr. Sara Khan", credentialType: "Board Certification", issuedDate: daysFromNow(-30) },
   },
   {
-    name: "MOH Lab Technician License",
+    name: "MOHAP Lab Technician License",
     expiryDate: daysFromNow(-10),
     typeKey: "staff_credential",
     fields: { staffName: "Omar Saeed", credentialType: "Lab Technician License", issuedDate: daysFromNow(-400) },

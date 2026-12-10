@@ -3,7 +3,7 @@
 import type { Clinic } from "@/lib/models";
 
 interface Props {
-  clinic: Clinic;
+  clinic: Omit<Clinic, "password">;
   onLogout: () => void;
 }
 

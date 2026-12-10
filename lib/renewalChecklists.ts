@@ -10,21 +10,21 @@ export type ChecklistItem = {
 // equipment calibration or insurance renewal needs.
 export const RENEWAL_CHECKLISTS: Record<string, ChecklistItem[]> = {
   license_permit: [
-    { text: "Valid trade license (DED / ADDED)", note: "Must not be expired at time of submission" },
-    { text: "Civil Defense fire & life safety NOC" },
+    { text: "Valid trade license (DET / ADDED / other emirate economic department)", note: "Must not be expired at time of submission" },
+    { text: "Valid Civil Defence certificate" },
     { text: "Updated facility layout / floor plan approval" },
     { text: "Medical waste disposal contract (authority-approved vendor)" },
     { text: "Malpractice / facility liability insurance certificate" },
     { text: "FANR radiation clearance", note: "Only if the facility operates X-ray, CT, or nuclear medicine equipment" },
     { text: "No outstanding fines or violations on the facility record" },
     { text: "EMR system compliance (NABIDH / Malaffi / Riayati depending on emirate)" },
-    { text: "Submit via authority portal", note: "DHA: Sheryan · MOH: MOHAP eServices · DOH: TAMM" },
+    { text: "Submit via authority portal", note: "DHA: Sheryan · DHCR: DHCR portal · MOHAP: MOHAP eServices · DOH: TAMM" },
   ],
   staff_credential: [
     { text: "Good Standing Certificate", note: "Must be dated within the last 6 months" },
-    { text: "Continuing Medical Education (CME/CPD) hours completed", note: "DHA: ongoing CME · MOH: 20hrs nurses / 10hrs technicians" },
+    { text: "Continuing Medical Education (CME/CPD) hours completed", note: "DHA: ongoing CME · MOHAP: 20hrs nurses / 10hrs technicians" },
     { text: "Malpractice insurance certificate (current)" },
-    { text: "Medical fitness certificate", note: "Required if practitioner is 60 (MOH) or 65 (DHA) or older" },
+    { text: "Medical fitness certificate", note: "Required if practitioner is 60 (MOHAP) or 65 (DHA) or older" },
     { text: "No outstanding professional fines or violations" },
     { text: "Passport & Emirates ID copies up to date" },
     { text: "Employer confirmation of continued employment at the facility" },

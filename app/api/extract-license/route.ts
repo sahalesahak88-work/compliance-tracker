@@ -1,13 +1,15 @@
 import { NextRequest, NextResponse } from "next/server";
 import { GoogleGenerativeAI } from "@google/generative-ai";
 import { getAuthenticatedClinic } from "@/lib/session";
+import { getScanningConfig, isScanningAvailable } from "@/lib/scanning";
+import { normalizeAuthority } from "@/lib/authorities";
 
-// Uses Gemini's free tier to read an uploaded license/certificate
-// (image or PDF) and pull out the fields we need, so the clinic
-// doesn't have to type them in by hand.
-//
-// Requires GEMINI_API_KEY in the environment. Get a free key at
-// https://aistudio.google.com/app/apikey
+// Reads an uploaded license/certificate (image or PDF) with an
+// external AI service and pulls out the fields we need, so the clinic
+// doesn't have to type them in by hand. Off unless the server is
+// configured for a paid, no-training provider AND the clinic opted in
+// (lib/scanning.ts). The file is not stored by this route; nothing is
+// logged except errors.
 
 export async function POST(req: NextRequest) {
   const clinic = getAuthenticatedClinic(req);
@@ -15,13 +17,20 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Not authenticated." }, { status: 401 });
   }
 
-  const apiKey = process.env.GEMINI_API_KEY;
-  if (!apiKey) {
+  const config = getScanningConfig();
+  if (!config.provider) {
     return NextResponse.json(
-      { error: "Document extraction isn't configured yet. Add GEMINI_API_KEY to your environment." },
-      { status: 500 }
+      { error: `Document scanning isn't available. ${config.unavailableReason} Enter the details manually.` },
+      { status: 503 }
     );
   }
+  if (!isScanningAvailable(clinic)) {
+    return NextResponse.json(
+      { error: "Document scanning is off for this clinic. An owner or admin can turn it on in Settings." },
+      { status: 403 }
+    );
+  }
+  const apiKey = process.env.GEMINI_API_KEY!;
 
   const formData = await req.formData();
   const file = formData.get("file") as File | null;
@@ -56,6 +65,7 @@ export async function POST(req: NextRequest) {
     const model = genAI.getGenerativeModel({ model: "gemini-3.6-flash" });
 
     const prompt = `You are reading a license, certificate, or permit document from a UAE healthcare business.
+Do not return any personal identifiers such as Emirates ID or passport numbers.
 Extract the following fields and respond with ONLY a JSON object, no other text, no markdown formatting:
 
 {
@@ -63,7 +73,7 @@ Extract the following fields and respond with ONLY a JSON object, no other text,
   "number": "the license or certificate number, or null if not found",
   "issuedDate": "the issue date in YYYY-MM-DD format, or null if not found",
   "expiryDate": "the expiry date in YYYY-MM-DD format, or null if not found",
-  "authority": "the issuing authority if visible (e.g. DHA, MOH, DOH), or null if not found"
+  "authority": "the issuing authority if visible (e.g. DHA, DHCR, DOH, MOHAP, FANR, Civil Defence, DET, ADDED, Municipality, RERA), or null if not found"
 }
 
 If you cannot confidently read a field, use null for it rather than guessing. Respond with ONLY the JSON object.`;
@@ -93,6 +103,9 @@ If you cannot confidently read a field, use null for it rather than guessing. Re
       );
     }
 
+    if (extracted && typeof extracted === "object") {
+      extracted.authority = normalizeAuthority(extracted.authority);
+    }
     return NextResponse.json(extracted);
   } catch (err) {
     console.error("Document extraction failed:", err);

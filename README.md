@@ -30,15 +30,20 @@ Visit http://localhost:3000 — you'll be redirected to sign up.
 - Gemini API for document auto-extraction
 
 ## Setting up document auto-extraction (upload a license, auto-fill the form)
-1. Get a free API key at https://aistudio.google.com/app/apikey
+Scanning is off by default because uploads can contain personal data. See
+[docs/privacy-and-hosting.md](docs/privacy-and-hosting.md).
+1. Create a Gemini API key in a Google Cloud project with billing enabled
+   (paid tier: Google does not train on the data).
 2. Add to your `.env` file:
    ```
+   SCAN_PROVIDER=gemini
    GEMINI_API_KEY=your_key_here
+   GEMINI_PAID_TIER=true
    ```
-3. On the dashboard, use "Upload to auto-fill" to upload a photo or PDF of
-   a license — it'll try to read the name, number, and expiry date and
-   pre-fill the add-license form. Always double-check the extracted values
-   before saving; a warning is shown reminding you to do this.
+3. An owner or admin turns on "Allow document scanning" in Settings.
+4. On the dashboard, use "Upload to auto-fill". A notice warns not to upload
+   Emirates ID, passport or patient details. Always double-check the
+   extracted values before saving.
 
 Note: Gemini's free tier has rate limits (fine for testing and small
 pilots, not meant for many customers at once) — see Google's current

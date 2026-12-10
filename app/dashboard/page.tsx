@@ -11,6 +11,7 @@ import {
 } from "@/lib/models";
 import { canDeleteRecords } from "@/lib/permissions";
 import DashboardClient from "./DashboardClient";
+import { getScanningConfig, isScanningAvailable } from "@/lib/scanning";
 
 export default async function DashboardPage() {
   const cookieStore = await cookies();
@@ -41,14 +42,24 @@ export default async function DashboardPage() {
   // delete rights (the API would refuse them anyway).
   const currentUser = payload.userId ? getUserById(payload.userId) : undefined;
   const canDelete = canDeleteRecords(currentUser?.role);
+  const scanningConfig = getScanningConfig();
+  // Never send the password hash to a client component.
+  const { password: _password, ...clinicWithoutPassword } = clinic;
 
   return (
     <DashboardClient
-      clinic={clinic}
+      clinic={clinicWithoutPassword}
       initialLicenses={licenses}
       enabledTypeKeys={enabledTypeKeys}
       initialCategories={categories}
       canDelete={canDelete}
+      scanning={{
+        available: isScanningAvailable(clinic),
+        providerLabel: scanningConfig.providerLabel,
+        reason: scanningConfig.provider
+          ? "An owner or admin can turn it on in Settings."
+          : "It isn't set up on this server.",
+      }}
     />
   );
 }

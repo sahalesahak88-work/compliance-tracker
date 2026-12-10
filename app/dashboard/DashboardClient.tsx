@@ -13,16 +13,18 @@ import DashboardToolbar from "./DashboardToolbar";
 import AddItemForm, { useAddItemForm } from "./AddItemForm";
 import LicenseList from "./LicenseList";
 import DeleteConfirmDialog from "./DeleteConfirmDialog";
+import ScanNoticeDialog from "./ScanNoticeDialog";
 import Toasts, { useToasts } from "./Toasts";
 import { parseCSV, buildImportPayload, downloadCSVTemplate } from "./csvImport";
 import { filterAndSortLicenses, type CategoryFilter, type SortOption } from "./licenseFilters";
 
 interface Props {
-  clinic: Clinic;
+  clinic: Omit<Clinic, "password">;
   initialLicenses: License[];
   enabledTypeKeys: string[];
   initialCategories: Category[];
   canDelete: boolean;
+  scanning: { available: boolean; providerLabel: string | null; reason: string | null };
 }
 
 export default function DashboardClient({
@@ -31,7 +33,9 @@ export default function DashboardClient({
   enabledTypeKeys,
   initialCategories,
   canDelete,
+  scanning,
 }: Props) {
+  const [showScanNotice, setShowScanNotice] = useState(false);
   const router = useRouter();
   const [licenses, setLicenses] = useState<License[]>(initialLicenses);
   const [categories, setCategories] = useState<Category[]>(initialCategories);
@@ -173,6 +177,17 @@ export default function DashboardClient({
         className="hidden"
       />
 
+      {showScanNotice && (
+        <ScanNoticeDialog
+          scanning={scanning}
+          onCancel={() => setShowScanNotice(false)}
+          onContinue={() => {
+            setShowScanNotice(false);
+            uploadInputRef.current?.click();
+          }}
+        />
+      )}
+
       <DashboardHeader clinic={clinic} onLogout={handleLogout} />
 
       <main className="max-w-5xl mx-auto px-6 py-10 sm:py-14">
@@ -195,7 +210,7 @@ export default function DashboardClient({
           importing={importing}
           onDownloadTemplate={() => downloadCSVTemplate(availableTypeDefs)}
           onImportClick={() => csvInputRef.current?.click()}
-          onUploadClick={() => uploadInputRef.current?.click()}
+          onUploadClick={() => setShowScanNotice(true)}
           showForm={addForm.showForm}
           onToggleForm={() => addForm.setShowForm((s) => !s)}
         />
