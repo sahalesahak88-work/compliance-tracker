@@ -1,4 +1,5 @@
 import { AUTHORITY_VALUES } from "@/lib/authorities";
+import { PROFESSIONS } from "@/lib/cpd";
 
 // Client-safe mirror of CATEGORY_TYPES in lib/db.ts (that file imports
 // node:sqlite, so it can't be imported from client components). Keep
@@ -49,6 +50,9 @@ export const CATEGORY_TYPE_DEFS: CategoryTypeDef[] = [
     fields: [
       { key: "staffName", label: "Staff member name", type: "text", required: true },
       { key: "credentialType", label: "Credential type", type: "text", placeholder: "e.g. Nursing license" },
+      { key: "authority", label: "Licensing authority", type: "select", options: AUTHORITY_VALUES },
+      { key: "profession", label: "Profession (for CPD)", type: "select", options: [...PROFESSIONS] },
+      { key: "cpdRequiredPoints", label: "CPD points needed per year", type: "text", placeholder: "auto for DHA" },
       { key: "issuedDate", label: "Issued date", type: "date" },
     ],
   },

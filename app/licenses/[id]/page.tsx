@@ -7,6 +7,7 @@ import {
   getLicenseHistory,
   getCategoriesForClinic,
   getLicenseDocuments,
+  getCpdEntries,
   getRenewalsForLicense,
   getUserById,
 } from "@/lib/models";
@@ -57,6 +58,7 @@ export default async function LicenseDetailPage({
       initialHistory={history}
       categoryName={categoryName}
       initialDocuments={getLicenseDocuments(id)}
+      initialCpdEntries={license.typeKey === "staff_credential" ? getCpdEntries(id) : []}
       initialRenewal={{
         open: openRenewal,
         past: renewals.filter((r) => r !== openRenewal),

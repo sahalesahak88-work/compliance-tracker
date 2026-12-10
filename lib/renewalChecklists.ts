@@ -1,3 +1,5 @@
+import { CPD_GUIDANCE } from "./cpd";
+
 export type ChecklistItem = {
   text: string;
   note?: string;
@@ -22,7 +24,7 @@ export const RENEWAL_CHECKLISTS: Record<string, ChecklistItem[]> = {
   ],
   staff_credential: [
     { text: "Good Standing Certificate", note: "Must be dated within the last 6 months" },
-    { text: "Continuing Medical Education (CME/CPD) hours completed", note: "DHA: ongoing CME · MOHAP: 20hrs nurses / 10hrs technicians" },
+    { text: "CPD / CME points completed for the license period", note: CPD_GUIDANCE },
     { text: "Malpractice insurance certificate (current)" },
     { text: "Medical fitness certificate", note: "Required if practitioner is 60 (MOHAP) or 65 (DHA) or older" },
     { text: "No outstanding professional fines or violations" },

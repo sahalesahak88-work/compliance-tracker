@@ -58,7 +58,7 @@ export default function EditItemRow({ license, categories, onSaved, onCancel }: 
       categoryId: editCategoryId,
     };
     for (const f of def.fields) {
-      body[f.key] = editFieldValues[f.key] || "";
+      body[f.key] = editFieldValues[f.key] || (f.required && f.type === "select" ? f.options?.[0] ?? "" : "");
     }
 
     const res = await fetch(`/api/licenses/${license.id}`, {
@@ -106,12 +106,13 @@ export default function EditItemRow({ license, categories, onSaved, onCancel }: 
             <select
               key={f.key}
               required={f.required}
-              value={editFieldValues[f.key] || f.options?.[0] || ""}
+              value={editFieldValues[f.key] || (f.required ? f.options?.[0] : "") || ""}
               onChange={(e) =>
                 setEditFieldValues((prev) => ({ ...prev, [f.key]: e.target.value }))
               }
               className={INPUT_CLASS}
             >
+              {!f.required && <option value="">—</option>}
               {f.options?.map((o) => (
                 <option key={o} value={o}>
                   {o}

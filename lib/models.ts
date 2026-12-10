@@ -56,6 +56,8 @@ export interface License {
   categoryId: string | null;
   staffName: string | null;
   credentialType: string | null;
+  profession: string | null;
+  cpdRequiredPoints: string | null;
   equipmentName: string | null;
   serialNumber: string | null;
   lastCalibratedDate: string | null;
@@ -88,6 +90,8 @@ export const LICENSE_OPTIONAL_FIELDS = [
   "categoryId",
   "staffName",
   "credentialType",
+  "profession",
+  "cpdRequiredPoints",
   "equipmentName",
   "serialNumber",
   "lastCalibratedDate",
@@ -278,7 +282,7 @@ export function markPasswordResetUsed(id: string): void {
 export interface LicenseHistoryEntry {
   id: string;
   licenseId: string;
-  action: "created" | "updated" | "renewed" | "renewal" | "document_added" | "document_removed";
+  action: "created" | "updated" | "renewed" | "renewal" | "document_added" | "document_removed" | "cpd_added" | "cpd_removed";
   changes: string | null; // JSON string of { field: { from, to } }
   userId: string | null;
   userName: string | null;
@@ -327,6 +331,9 @@ export function createLicense(
   actor?: { id: string; name: string } | null
 ): License {
   const id = randomUUID();
+  // authority is NOT NULL; an optional authority left blank (staff
+  // credentials) is stored as "Other".
+  if (data.authority === null) data = { ...data, authority: "Other" };
 
   const presentFields = LICENSE_OPTIONAL_FIELDS.filter((f) => data[f] !== undefined);
   const columns = ["id", "clinicId", "name", "expiryDate", ...presentFields];
@@ -391,6 +398,7 @@ export function updateLicense(
   data: Partial<{ name: string; expiryDate: string } & Record<LicenseOptionalField, string | null>>,
   actor?: { id: string; name: string } | null
 ): void {
+  if (data.authority === null) data = { ...data, authority: "Other" };
   const fields = Object.keys(data);
   if (fields.length === 0) return;
 
@@ -458,6 +466,79 @@ export function renewLicense(
 
 export function deleteLicense(id: string): void {
   db.prepare(`DELETE FROM licenses WHERE id = ?`).run(id);
+}
+
+// ---------- CPD entries (staff credentials) ----------
+
+export interface CpdEntry {
+  id: string;
+  licenseId: string;
+  clinicId: string;
+  activityDate: string;
+  title: string;
+  provider: string | null;
+  points: number;
+  inSpecialty: number;
+  createdBy: string | null;
+  createdByName: string | null;
+  createdAt: string;
+}
+
+export function getCpdEntries(licenseId: string): CpdEntry[] {
+  const rows = db
+    .prepare(`SELECT * FROM cpd_entries WHERE licenseId = ? ORDER BY activityDate DESC, createdAt DESC`)
+    .all(licenseId);
+  return JSON.parse(JSON.stringify(rows)) as CpdEntry[];
+}
+
+export function getCpdEntry(id: string): CpdEntry | undefined {
+  const row = db.prepare(`SELECT * FROM cpd_entries WHERE id = ?`).get(id);
+  return row ? (JSON.parse(JSON.stringify(row)) as CpdEntry) : undefined;
+}
+
+export function createCpdEntry(data: {
+  licenseId: string;
+  clinicId: string;
+  activityDate: string;
+  title: string;
+  provider: string | null;
+  points: number;
+  inSpecialty: boolean;
+  actor?: { id: string; name: string } | null;
+}): CpdEntry {
+  const id = randomUUID();
+  db.prepare(
+    `INSERT INTO cpd_entries (id, licenseId, clinicId, activityDate, title, provider, points, inSpecialty, createdBy, createdByName)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+  ).run(
+    id,
+    data.licenseId,
+    data.clinicId,
+    data.activityDate,
+    data.title,
+    data.provider,
+    data.points,
+    data.inSpecialty ? 1 : 0,
+    data.actor?.id ?? null,
+    data.actor?.name ?? null
+  );
+  recordLicenseHistory(
+    data.licenseId,
+    "cpd_added",
+    { cpd: { from: null, to: `${data.title} (${data.points} points)` } },
+    data.actor
+  );
+  return getCpdEntry(id)!;
+}
+
+export function deleteCpdEntry(entry: CpdEntry, actor?: { id: string; name: string } | null): void {
+  db.prepare(`DELETE FROM cpd_entries WHERE id = ?`).run(entry.id);
+  recordLicenseHistory(
+    entry.licenseId,
+    "cpd_removed",
+    { cpd: { from: `${entry.title} (${entry.points} points)`, to: null } },
+    actor
+  );
 }
 
 // ---------- Phase 1.7: category types ----------

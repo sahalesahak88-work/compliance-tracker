@@ -18,9 +18,14 @@
 // - A tier is claimed in the DB before sending, so two overlapping
 //   runs can't both send it, and released again if the send fails so
 //   the next run retries it.
+// - Staff credentials with a CPD target that isn't met yet get a CPD
+//   progress line in their 90/60/30/7-day emails (see lib/cpd.ts), and
+//   the subject says "CPD behind" when logged points are short of an
+//   even pace through the license cycle.
 
 import db from "./db";
-import { getUsersForClinic, type License } from "./models";
+import { getCpdEntries, getUsersForClinic, type License } from "./models";
+import { describeCpdStatus, getCpdStatus, type CpdStatus } from "./cpd";
 import { escapeHtml, formatEmailDate, uniqueEmails } from "./email";
 import { formatAed, getLateStatus, type LateStatus } from "./penalties";
 
@@ -94,14 +99,16 @@ export function buildReminderEmail(
   daysLeft: number,
   to: string[],
   appUrl = process.env.APP_URL,
-  late: LateStatus | null = null
+  late: LateStatus | null = null,
+  cpd: CpdStatus | null = null
 ): ReminderEmail {
   const phrase = describeDaysLeft(daysLeft);
   const expired = tier === "expired";
   const urgent = expired || daysLeft <= 30;
 
   const subjectPrefix = expired ? "Expired: " : urgent ? "Urgent: " : "";
-  const subject = `${subjectPrefix}${license.name} ${phrase}`;
+  const cpdShown = !expired && cpd && cpd.state !== "complete" ? cpd : null;
+  const subject = `${subjectPrefix}${license.name} ${phrase}${cpdShown?.state === "behind" ? " (CPD behind)" : ""}`;
 
   const name = escapeHtml(license.name);
   const number = license.number ? ` (#${escapeHtml(license.number)})` : "";
@@ -115,6 +122,7 @@ export function buildReminderEmail(
        ${lateParagraph(late)}
        <p>Renew it as soon as possible, then record the new expiry date so your records stay compliant.</p>`
     : `<p>Your <strong>${name}</strong>${number} ${escapeHtml(phrase)}, on <strong>${date}</strong>.</p>
+       ${cpdShown ? `<p><strong>CPD:</strong> ${escapeHtml(describeCpdStatus(cpdShown))}${cpdShown.target !== null ? " The license can't be renewed until the target is met." : ""}</p>` : ""}
        <p>Please start the renewal process to avoid a compliance gap.</p>`;
 
   const html = `
@@ -326,7 +334,11 @@ export async function runReminders(
     }
 
     try {
-      await send(buildReminderEmail(row, row.clinicName, tier, daysLeft, to, undefined, late));
+      const cpd =
+        row.typeKey === "staff_credential" && tier !== "expired"
+          ? getCpdStatus(row, getCpdEntries(row.id), today)
+          : null;
+      await send(buildReminderEmail(row, row.clinicName, tier, daysLeft, to, undefined, late, cpd));
       result.sent.push({ licenseId: row.id, tier, recipients: to.length });
     } catch (err) {
       releaseTier(row, tier);
