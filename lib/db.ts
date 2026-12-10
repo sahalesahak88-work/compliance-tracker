@@ -7,10 +7,16 @@
 // to change — everywhere else calls the exported functions in models.ts.
 
 import { DatabaseSync } from "node:sqlite";
+import { mkdirSync } from "fs";
 import path from "path";
 import { randomUUID } from "crypto";
 
-const dbPath = path.join(process.cwd(), "dev.db");
+// DB_PATH lets a host keep the file on a persistent volume (for
+// example /data/app.db on Railway). Defaults to ./dev.db for local use.
+const dbPath = path.resolve(
+  /*turbopackIgnore: true*/ process.env.DB_PATH || path.join(/*turbopackIgnore: true*/ process.cwd(), "dev.db")
+);
+mkdirSync(path.dirname(dbPath), { recursive: true });
 const db = new DatabaseSync(dbPath);
 
 // WAL mode lets one process write while others read/wait instead of
