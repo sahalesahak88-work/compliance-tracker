@@ -127,3 +127,15 @@ No local setup needed: on GitHub choose **Code → Codespaces → Create codespa
 on this branch**. It installs dependencies, creates a demo clinic with sample
 licenses, and starts the app on port 3000 (opens automatically; otherwise use
 the Ports tab). Login: `demo@example.com` / `demo1234`.
+
+## Hosting on Railway
+
+The app keeps its SQLite database and uploaded files on disk, so it needs
+one server with a persistent volume (not a serverless host).
+
+1. New project from this GitHub repo. `railway.json` sets the build and start commands.
+2. Add a volume mounted at `/data`.
+3. Set variables: `DB_PATH=/data/app.db`, `UPLOAD_DIR=/data/uploads`,
+   `JWT_SECRET`, `CRON_SECRET`, `APP_URL` (the public URL, no trailing slash),
+   `RESEND_API_KEY`, `REMINDER_FROM_EMAIL`, and optionally `GEMINI_API_KEY`.
+4. Add `APP_URL` and `CRON_SECRET` as GitHub Actions secrets so the reminder and digest jobs run.
