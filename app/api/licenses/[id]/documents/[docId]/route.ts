@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getAuthenticatedClinic, getRequestActor } from "@/lib/session";
+import { getAuthenticatedClinic, requireUser } from "@/lib/session";
+import { canDeleteRecords } from "@/lib/permissions";
 import { getLicenseDocument, deleteLicenseDocument } from "@/lib/models";
 import { readFile, removeFile } from "@/lib/storage";
 
@@ -42,11 +43,15 @@ export async function GET(req: NextRequest, ctx: Params) {
   });
 }
 
+// Deleting a file is a record delete, so like license/category
+// deletes it is limited to clinic owners and admins.
 export async function DELETE(req: NextRequest, ctx: Params) {
+  const auth = requireUser(req, canDeleteRecords);
+  if (auth instanceof NextResponse) return auth;
   const { doc, error } = await findDocument(req, ctx);
   if (error) return error;
 
-  deleteLicenseDocument(doc, getRequestActor(req));
+  deleteLicenseDocument(doc, { id: auth.user.id, name: auth.user.name });
   await removeFile(doc.clinicId, doc.id);
   return NextResponse.json({ success: true });
 }
