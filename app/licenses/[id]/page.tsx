@@ -8,8 +8,10 @@ import {
   getCategoriesForClinic,
   getLicenseDocuments,
   getRenewalsForLicense,
+  getUserById,
 } from "@/lib/models";
 import { getChecklistFor } from "@/lib/renewalChecklists";
+import { canDeleteRecords } from "@/lib/permissions";
 import LicenseDetailClient from "./LicenseDetailClient";
 
 export default async function LicenseDetailPage({
@@ -43,6 +45,8 @@ export default async function LicenseDetailPage({
   const history = getLicenseHistory(id);
   const categories = getCategoriesForClinic(clinic.id);
   const categoryName = categories.find((c) => c.id === license.categoryId)?.name ?? null;
+  const currentUser = payload.userId ? getUserById(payload.userId) : undefined;
+  const canDelete = canDeleteRecords(currentUser?.role);
 
   const renewals = getRenewalsForLicense(id);
   const openRenewal = renewals.find((r) => r.stage !== "completed" && r.stage !== "cancelled") ?? null;
@@ -58,6 +62,7 @@ export default async function LicenseDetailPage({
         past: renewals.filter((r) => r !== openRenewal),
         checklist: getChecklistFor(license.typeKey),
       }}
+      canDelete={canDelete}
     />
   );
 }

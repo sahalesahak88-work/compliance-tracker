@@ -2,9 +2,41 @@ import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
 import crypto from "crypto";
 
-// In production, set a real secret via environment variable.
-// This fallback is only for local development.
-const JWT_SECRET = process.env.JWT_SECRET || "dev-secret-change-in-production";
+// JWT signing secret. In production JWT_SECRET must be set to a long
+// random value (e.g. `openssl rand -hex 32`); there is deliberately no
+// fallback, so a missing secret fails loudly instead of silently
+// signing sessions with a publicly known string. Outside production a
+// fixed dev-only secret keeps `npm run dev` working with no setup.
+//
+// Resolved lazily (on first sign/verify) rather than at module load,
+// because `next build` imports route modules with NODE_ENV=production
+// and a module-level throw would break builds on machines that don't
+// have the runtime secret.
+const DEV_ONLY_SECRET = "dev-only-insecure-secret-do-not-use-in-production";
+const MIN_SECRET_LENGTH = 32;
+let cachedSecret: string | null = null;
+
+function getJwtSecret(): string {
+  if (cachedSecret) return cachedSecret;
+  const fromEnv = process.env.JWT_SECRET;
+  if (process.env.NODE_ENV === "production") {
+    if (!fromEnv || fromEnv.length < MIN_SECRET_LENGTH) {
+      throw new Error(
+        `JWT_SECRET must be set to at least ${MIN_SECRET_LENGTH} characters in production.`
+      );
+    }
+    cachedSecret = fromEnv;
+  } else {
+    cachedSecret = fromEnv || DEV_ONLY_SECRET;
+  }
+  return cachedSecret;
+}
+
+// Fail fast at server startup in production (see instrumentation.ts)
+// instead of on the first login request.
+export function assertAuthConfig(): void {
+  getJwtSecret();
+}
 
 export async function hashPassword(password: string): Promise<string> {
   return bcrypt.hash(password, 10);
@@ -17,13 +49,37 @@ export async function verifyPassword(
   return bcrypt.compare(password, hashed);
 }
 
+export const SESSION_COOKIE_NAME = "token";
+export const SESSION_MAX_AGE_SECONDS = 60 * 60 * 24 * 7; // 7 days
+
+// Cookie attributes for the session cookie. httpOnly keeps it away
+// from page scripts; sameSite=lax stops it riding along on cross-site
+// POSTs (CSRF) while still allowing normal top-level navigation into
+// the app from an email link; secure keeps it off plain HTTP in
+// production (left off in dev so http://localhost still works).
+export function sessionCookieOptions(maxAge: number = SESSION_MAX_AGE_SECONDS) {
+  return {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === "production",
+    sameSite: "lax" as const,
+    path: "/",
+    maxAge,
+  };
+}
+
 export function createToken(clinicId: string, userId: string): string {
-  return jwt.sign({ clinicId, userId }, JWT_SECRET, { expiresIn: "7d" });
+  return jwt.sign({ clinicId, userId }, getJwtSecret(), {
+    algorithm: "HS256",
+    expiresIn: SESSION_MAX_AGE_SECONDS,
+  });
 }
 
 export function verifyToken(token: string): { clinicId: string; userId: string } | null {
   try {
-    return jwt.verify(token, JWT_SECRET) as { clinicId: string; userId: string };
+    return jwt.verify(token, getJwtSecret(), { algorithms: ["HS256"] }) as {
+      clinicId: string;
+      userId: string;
+    };
   } catch {
     return null;
   }

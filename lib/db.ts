@@ -20,8 +20,11 @@ const db = new DatabaseSync(dbPath);
 // gives a writer a grace period (5s) to wait for a lock to clear
 // rather than failing on the first collision, which is what was
 // happening during `next build` on Windows with many workers.
-db.exec("PRAGMA journal_mode = WAL");
+// busy_timeout must be set first: switching to WAL needs a brief
+// exclusive lock, and without a timeout a parallel build worker that
+// hits it fails at once with "database is locked".
 db.exec("PRAGMA busy_timeout = 5000");
+db.exec("PRAGMA journal_mode = WAL");
 
 // Enable foreign key constraints (off by default in SQLite)
 db.exec("PRAGMA foreign_keys = ON");
@@ -200,6 +203,14 @@ try {
 // category migration above.
 try {
   db.exec(`ALTER TABLE licenses ADD COLUMN authority TEXT NOT NULL DEFAULT 'Other'`);
+} catch {
+  // column already exists — nothing to do
+}
+
+// Migration: flag for the one-time "this license has expired" email
+// (see lib/reminders.ts). Same pattern as the migrations above.
+try {
+  db.exec(`ALTER TABLE licenses ADD COLUMN remindedExpired INTEGER NOT NULL DEFAULT 0`);
 } catch {
   // column already exists — nothing to do
 }

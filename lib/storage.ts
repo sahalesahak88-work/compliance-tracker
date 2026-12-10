@@ -11,7 +11,9 @@
 import { promises as fs } from "fs";
 import path from "path";
 
-const UPLOAD_DIR = path.resolve(process.env.UPLOAD_DIR || path.join(process.cwd(), "uploads"));
+const UPLOAD_DIR = path.resolve(
+  /*turbopackIgnore: true*/ process.env.UPLOAD_DIR || path.join(/*turbopackIgnore: true*/ process.cwd(), "uploads")
+);
 
 // Ids are server-generated UUIDs, but guard anyway so a bad value can
 // never escape the upload folder.
@@ -19,18 +21,18 @@ function filePath(clinicId: string, documentId: string): string {
   if (!/^[A-Za-z0-9-]+$/.test(clinicId) || !/^[A-Za-z0-9-]+$/.test(documentId)) {
     throw new Error("Invalid storage key.");
   }
-  return path.join(UPLOAD_DIR, clinicId, documentId);
+  return path.join(/*turbopackIgnore: true*/ UPLOAD_DIR, clinicId, documentId);
 }
 
 export async function saveFile(clinicId: string, documentId: string, data: Buffer): Promise<void> {
   const target = filePath(clinicId, documentId);
-  await fs.mkdir(path.dirname(target), { recursive: true });
-  await fs.writeFile(target, data);
+  await fs.mkdir(/*turbopackIgnore: true*/ path.dirname(target), { recursive: true });
+  await fs.writeFile(/*turbopackIgnore: true*/ target, data);
 }
 
 export async function readFile(clinicId: string, documentId: string): Promise<Buffer | null> {
   try {
-    return await fs.readFile(filePath(clinicId, documentId));
+    return await fs.readFile(/*turbopackIgnore: true*/ filePath(clinicId, documentId));
   } catch {
     return null;
   }
@@ -38,7 +40,7 @@ export async function readFile(clinicId: string, documentId: string): Promise<Bu
 
 export async function removeFile(clinicId: string, documentId: string): Promise<void> {
   try {
-    await fs.unlink(filePath(clinicId, documentId));
+    await fs.unlink(/*turbopackIgnore: true*/ filePath(clinicId, documentId));
   } catch {
     // already gone — nothing to do
   }

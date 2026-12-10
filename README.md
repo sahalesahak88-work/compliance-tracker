@@ -8,7 +8,8 @@ diagnostic centers, and distributors.
 - Add licenses/certificates with expiry dates
 - Dashboard with color-coded status (red ≤30 days, yellow 31–90, green 90+)
 - Delete licenses
-- Email reminder script (90/60/30/7 days before expiry) — run daily via cron
+- Email reminders to the whole clinic team at 90/60/30/7 days before expiry,
+  plus a one-time notice once a license has expired (daily cron route)
 
 ## Getting started
 
@@ -50,9 +51,28 @@ free-tier limits before relying on it for a live product.
    RESEND_API_KEY=your_key_here
    REMINDER_FROM_EMAIL=reminders@yourdomain.com
    JWT_SECRET=some_long_random_string
+   CRON_SECRET=another_long_random_string
+   APP_URL=https://your-app.example.com   # used for links in emails
    ```
-3. Run `npx tsx scripts/send-reminders.ts` daily via cron, or wire the same
-   logic into a Vercel Cron Job / API route for a hosted deployment.
+3. Call the reminder endpoint once a day:
+   ```
+   curl -H "Authorization: Bearer $CRON_SECRET" https://your-app.example.com/api/cron/reminders
+   ```
+   The repo includes a GitHub Actions workflow
+   (`.github/workflows/reminders.yml`) that does this at 08:00 UAE time.
+   Add `APP_URL` and `CRON_SECRET` as repository secrets to turn it on.
+   On a self-hosted server you can instead run
+   `npx tsx scripts/send-reminders.ts` from cron.
+
+How reminders behave:
+- Sent to the clinic's signup email and every team member.
+- One email per tier (90, 60, 30, 7 days), and only the tier that applies
+  today: a license added with 50 days left gets one "expires in 50 days"
+  email, not the 90 and 60 day ones.
+- One "expired" notice after the expiry date passes.
+- Renewing a license or changing its expiry date restarts the countdown.
+- Running the endpoint more than once a day is safe; nothing is sent twice.
+- Days are counted in UAE time; set `REMINDER_TIME_ZONE` to change it.
 
 ## License documents
 Each item's page has a **Documents** section: upload the license PDF, payment
@@ -83,7 +103,12 @@ Notifications, which also has a preview link).
 ## Moving to production
 - Swap `better-sqlite3` for Postgres (e.g. Vercel Postgres or Supabase) once
   you need a hosted DB or multiple concurrent writers
-- Set a real, secret `JWT_SECRET` env var
+- Set `JWT_SECRET` to a random value of at least 32 characters
+  (`openssl rand -hex 32`). In production the server refuses to start
+  without it; in local dev a built-in dev-only secret is used.
+- Login and forgot-password are rate-limited in memory per server
+  process. If you run more than one instance, move the limiter in
+  `lib/rateLimit.ts` to a shared store.
 - Review data handling against DHA/MOH/DOH requirements before onboarding
   real clinic data — this MVP is a starting point, not a certified system
 

@@ -3,6 +3,7 @@
 import { Suspense, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
+import AuthShell, { authInput, authLabel, authButton, authError, authLink } from "@/components/AuthShell";
 
 function ResetPasswordForm() {
   const router = useRouter();
@@ -44,7 +45,7 @@ function ResetPasswordForm() {
 
   if (!token) {
     return (
-      <p className="text-[13px] text-critical bg-critical-soft rounded-lg px-3 py-2">
+      <p role="alert" className={authError}>
         This reset link is missing its token. Please request a new one from the{" "}
         <Link href="/forgot-password" className="font-medium underline">
           forgot password
@@ -63,37 +64,41 @@ function ResetPasswordForm() {
   }
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-4">
+    <form onSubmit={handleSubmit} className="space-y-5">
       <div>
-        <label className="block text-[13px] font-medium text-ink-soft mb-1.5">
+        <label htmlFor="new-password" className={authLabel}>
           New password
         </label>
         <input
+          id="new-password"
           type="password"
+          autoComplete="new-password"
           required
           minLength={8}
           value={newPassword}
           onChange={(e) => setNewPassword(e.target.value)}
-          className="w-full bg-paper border border-line rounded-lg px-3 py-2.5 text-[14px] focus:outline-none focus:ring-2 focus:ring-brand/30 focus:border-brand transition"
+          className={authInput}
         />
       </div>
 
       <div>
-        <label className="block text-[13px] font-medium text-ink-soft mb-1.5">
+        <label htmlFor="confirm-password" className={authLabel}>
           Confirm new password
         </label>
         <input
+          id="confirm-password"
           type="password"
+          autoComplete="new-password"
           required
           minLength={8}
           value={confirmPassword}
           onChange={(e) => setConfirmPassword(e.target.value)}
-          className="w-full bg-paper border border-line rounded-lg px-3 py-2.5 text-[14px] focus:outline-none focus:ring-2 focus:ring-brand/30 focus:border-brand transition"
+          className={authInput}
         />
       </div>
 
       {error && (
-        <p className="text-[13px] text-critical bg-critical-soft rounded-lg px-3 py-2">
+        <p role="alert" className={authError}>
           {error}
         </p>
       )}
@@ -101,7 +106,7 @@ function ResetPasswordForm() {
       <button
         type="submit"
         disabled={loading}
-        className="w-full bg-brand text-white rounded-lg py-2.5 text-[14px] font-medium hover:bg-brand-dark transition disabled:opacity-50"
+        className={authButton}
       >
         {loading ? "Resetting…" : "Reset password"}
       </button>
@@ -111,27 +116,18 @@ function ResetPasswordForm() {
 
 export default function ResetPasswordPage() {
   return (
-    <div className="min-h-screen flex items-center justify-center bg-paper px-4">
-      <div className="w-full max-w-sm">
-        <div className="w-10 h-10 rounded-lg bg-brand flex items-center justify-center text-white font-semibold mb-6">
-          C
-        </div>
-        <div className="bg-surface rounded-2xl border border-line p-8">
-          <h1 className="text-xl font-semibold text-ink mb-1">Set a new password</h1>
-          <p className="text-ink-faint text-[14px] mb-6">
-            Choose a new password for your account.
-          </p>
-          <Suspense fallback={<p className="text-ink-faint text-[14px]">Loading…</p>}>
-            <ResetPasswordForm />
-          </Suspense>
-        </div>
-
-        <p className="text-[14px] text-ink-faint mt-5 text-center">
-          <Link href="/login" className="text-brand font-medium hover:text-brand-dark">
-            Back to log in
-          </Link>
-        </p>
-      </div>
-    </div>
+    <AuthShell
+      title="Set a new password"
+      subtitle="Choose a new password for your account."
+      footer={
+        <Link href="/login" className={authLink}>
+          Back to log in
+        </Link>
+      }
+    >
+      <Suspense fallback={<p className="text-ink-faint text-[14px]">Loading…</p>}>
+        <ResetPasswordForm />
+      </Suspense>
+    </AuthShell>
   );
 }

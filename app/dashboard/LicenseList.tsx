@@ -19,7 +19,8 @@ interface Props {
   onRenewed: (updated: License) => void;
   onChecklist: (license: License) => void;
   onView: (license: License) => void;
-  onDelete: (id: string) => void;
+  // Omitted for users who can't delete (members); hides Delete.
+  onDelete?: (id: string) => void;
 }
 
 export default function LicenseList({
@@ -83,7 +84,7 @@ export default function LicenseList({
             onChecklist={() => onChecklist(license)}
             onView={() => onView(license)}
             onEdit={() => onStartEdit(license)}
-            onDelete={() => onDelete(license.id)}
+            onDelete={onDelete ? () => onDelete(license.id) : undefined}
           />
         );
       })}

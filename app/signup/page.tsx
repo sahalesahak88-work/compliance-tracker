@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import AuthShell, { authInput, authLabel, authButton, authError, authLink } from "@/components/AuthShell";
 
 export default function SignupPage() {
   const router = useRouter();
@@ -36,99 +37,94 @@ export default function SignupPage() {
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-paper px-4 py-10">
-      <div className="w-full max-w-sm">
-        <div className="w-10 h-10 rounded-lg bg-brand flex items-center justify-center text-white font-semibold mb-6">
-          C
-        </div>
-        <div className="bg-surface rounded-2xl border border-line p-8">
-          <h1 className="text-xl font-semibold text-ink mb-1">Create your account</h1>
-          <p className="text-ink-faint text-[14px] mb-6">
-            Track licenses and never miss a renewal.
-          </p>
-
-          <form onSubmit={handleSubmit} className="space-y-4">
-            <div>
-              <label className="block text-[13px] font-medium text-ink-soft mb-1.5">
-                Clinic / business name
-              </label>
-              <input
-                type="text"
-                required
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                className="w-full bg-paper border border-line rounded-lg px-3 py-2.5 text-[14px] focus:outline-none focus:ring-2 focus:ring-brand/30 focus:border-brand transition"
-                placeholder="e.g. Al Noor Diagnostic Center"
-              />
-            </div>
-
-            <div>
-              <label className="block text-[13px] font-medium text-ink-soft mb-1.5">
-                Regulating authority
-              </label>
-              <select
-                value={authority}
-                onChange={(e) => setAuthority(e.target.value)}
-                className="w-full bg-paper border border-line rounded-lg px-3 py-2.5 text-[14px] focus:outline-none focus:ring-2 focus:ring-brand/30 focus:border-brand transition"
-              >
-                <option value="DHA">DHA (Dubai)</option>
-                <option value="MOH">MOH (Federal)</option>
-                <option value="DOH">DOH (Abu Dhabi)</option>
-              </select>
-            </div>
-
-            <div>
-              <label className="block text-[13px] font-medium text-ink-soft mb-1.5">
-                Email
-              </label>
-              <input
-                type="email"
-                required
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                className="w-full bg-paper border border-line rounded-lg px-3 py-2.5 text-[14px] focus:outline-none focus:ring-2 focus:ring-brand/30 focus:border-brand transition"
-                placeholder="you@clinic.ae"
-              />
-            </div>
-
-            <div>
-              <label className="block text-[13px] font-medium text-ink-soft mb-1.5">
-                Password
-              </label>
-              <input
-                type="password"
-                required
-                minLength={6}
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                className="w-full bg-paper border border-line rounded-lg px-3 py-2.5 text-[14px] focus:outline-none focus:ring-2 focus:ring-brand/30 focus:border-brand transition"
-                placeholder="At least 6 characters"
-              />
-            </div>
-
-            {error && (
-              <p className="text-[13px] text-critical bg-critical-soft rounded-lg px-3 py-2">
-                {error}
-              </p>
-            )}
-
-            <button
-              type="submit"
-              disabled={loading}
-              className="w-full bg-brand text-white rounded-lg py-2.5 text-[14px] font-medium hover:bg-brand-dark transition disabled:opacity-50"
-            >
-              {loading ? "Creating account…" : "Create account"}
-            </button>
-          </form>
-        </div>
-
-        <p className="text-[14px] text-ink-faint mt-5 text-center">
+    <AuthShell
+      title="Create your account"
+      subtitle="Track every license and get reminded before it lapses."
+      footer={
+        <>
           Already have an account?{" "}
-          <Link href="/login" className="text-brand font-medium hover:text-brand-dark">
+          <Link href="/login" className={authLink}>
             Log in
           </Link>
-        </p>
-      </div>
-    </div>
+        </>
+      }
+    >
+      <form onSubmit={handleSubmit} className="space-y-5">
+        <div>
+          <label htmlFor="name" className={authLabel}>
+            Clinic or business name
+          </label>
+          <input
+            id="name"
+            type="text"
+            autoComplete="organization"
+            required
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            className={authInput}
+            placeholder="e.g. Al Noor Diagnostic Center"
+          />
+        </div>
+
+        <div>
+          <label htmlFor="authority" className={authLabel}>
+            Regulating authority
+          </label>
+          <select
+            id="authority"
+            value={authority}
+            onChange={(e) => setAuthority(e.target.value)}
+            className={authInput}
+          >
+            <option value="DHA">DHA (Dubai)</option>
+            <option value="MOH">MOH (Federal)</option>
+            <option value="DOH">DOH (Abu Dhabi)</option>
+          </select>
+        </div>
+
+        <div>
+          <label htmlFor="email" className={authLabel}>
+            Email
+          </label>
+          <input
+            id="email"
+            type="email"
+            autoComplete="email"
+            required
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            className={authInput}
+            placeholder="you@clinic.ae"
+          />
+        </div>
+
+        <div>
+          <label htmlFor="password" className={authLabel}>
+            Password
+          </label>
+          <input
+            id="password"
+            type="password"
+            autoComplete="new-password"
+            required
+            minLength={6}
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            className={authInput}
+            placeholder="At least 6 characters"
+          />
+        </div>
+
+        {error && (
+          <p role="alert" className={authError}>
+            {error}
+          </p>
+        )}
+
+        <button type="submit" disabled={loading} className={authButton}>
+          {loading ? "Creating account…" : "Create account"}
+        </button>
+      </form>
+    </AuthShell>
   );
 }

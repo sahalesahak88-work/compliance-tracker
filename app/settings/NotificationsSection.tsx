@@ -27,7 +27,7 @@ export default function NotificationsSection({ initialWeeklyDigest }: { initialW
   }
 
   return (
-    <section className="bg-surface rounded-2xl border border-line p-7">
+    <section className="border-t border-line-strong pt-6">
       <h2 className="text-[15px] font-semibold text-ink mb-1">Notifications</h2>
       <p className="text-[13px] text-ink-faint mb-5">
         A Monday email listing what has expired, what lapses in the next 90 days, and where each renewal stands.
